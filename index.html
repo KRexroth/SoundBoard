@@ -705,7 +705,7 @@
   const DISCORD_SERVERS = ["YMAC Therapy Session"];
 
   // Bumped by hand whenever a large update goes out; shown in the ☰ menu.
-  const APP_VERSION = "Dec 6, 2026 · 3:21 PM ET";
+  const APP_VERSION = "Dec 6, 2026 · 3:22 PM ET";
   const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // matches the bot's upload limit
   const MAX_TAGS_PER_SOUND = 10;
   const MAX_TAG_LENGTH = 30;
@@ -1226,13 +1226,28 @@
     fitTilesResizeTimer = setTimeout(fitTilesToViewport, 150);
   });
 
-  async function fetchRepoJson(fileName) {
-    // Best-effort read of a small JSON file at the repo root (volumes.json,
-    // tags.json). The throwaway query string skips GitHub's few-minute cache,
-    // so a change made a moment ago shows up right away. Missing or
-    // unreachable just means "nothing there".
+  // raw.githubusercontent.com's branch URLs are cached for several minutes
+  // (even with a throwaway query string), so a rename or tag change made a
+  // moment ago would not show up. Reading the files at the branch's current
+  // commit id instead is always fresh.
+  async function currentCommitRef() {
     try {
-      const res = await fetch(`https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${fileName}?cb=${Date.now()}`);
+      const res = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/commits/${GITHUB_BRANCH}`, {
+        headers: { Accept: "application/vnd.github.sha" },
+      });
+      if (res.ok) {
+        const sha = (await res.text()).trim();
+        if (/^[0-9a-f]{40}$/.test(sha)) return sha;
+      }
+    } catch (err) { /* fall back to the branch name */ }
+    return GITHUB_BRANCH;
+  }
+
+  async function fetchRepoJson(fileName, ref) {
+    // Best-effort read of a small JSON file at the repo root (volumes.json,
+    // tags.json, names.json). Missing or unreachable just means "nothing there".
+    try {
+      const res = await fetch(`https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${ref}/${fileName}?cb=${Date.now()}`);
       if (!res.ok) return {};
       return await res.json();
     } catch (err) {
@@ -1259,11 +1274,12 @@
     // but the page shows one flat board and uses tags for grouping.
     const apiUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/git/trees/${GITHUB_BRANCH}?recursive=1`;
     try {
+      const ref = await currentCommitRef();
       const [res, volumes, tagsFile, namesFile] = await Promise.all([
         fetch(apiUrl, { headers: { Accept: "application/vnd.github+json" } }),
-        fetchRepoJson("volumes.json"),
-        fetchRepoJson("tags.json"),
-        fetchRepoJson("names.json"),
+        fetchRepoJson("volumes.json", ref),
+        fetchRepoJson("tags.json", ref),
+        fetchRepoJson("names.json", ref),
       ]);
       if (res.status === 404) {
         SOUNDS = [];
