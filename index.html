@@ -206,14 +206,21 @@
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: 10px 16px;
+    padding: 22px 14px;
     font-weight: 600;
-    font-size: 0.95rem;
+    font-size: 0.95rem; /* a starting point — fitTileLabels() sizes each name to its tile */
     line-height: 1.25;
     color: white;
     box-shadow: 0 2px 0 rgba(0,0,0,0.25) inset, 0 6px 14px rgba(0,0,0,0.25);
     transition: transform 0.08s ease, box-shadow 0.15s ease;
-    word-break: break-word;
+    word-break: normal;
+    overflow-wrap: normal;
+    hyphens: none;
+  }
+  .tile-label {
+    display: block;
+    width: 100%;
+    white-space: normal;
   }
   .tile:hover { transform: translateY(-2px); }
   .tile:active { transform: translateY(0px) scale(0.97); }
@@ -234,24 +241,28 @@
     min-width: 0;
   }
   .tile-wrap.filtered-out { display: none !important; }
+  /* Just the three dots — no box around them — tucked into the corner. The
+     invisible ::after widens the tap target without drawing anything. */
   .tile-menu-btn {
     position: absolute;
-    top: 6px;
-    right: 6px;
-    width: 28px;
-    height: 28px;
+    top: 2px;
+    right: 4px;
+    width: 20px;
+    height: 24px;
     padding: 0;
-    border-radius: 8px;
-    background: rgba(0,0,0,0.3);
+    border-radius: 6px;
+    background: transparent;
     color: #fff;
-    font-size: 1.15rem;
+    font-size: 1.3rem;
     line-height: 1;
     display: flex;
     align-items: center;
     justify-content: center;
-    opacity: 0.85;
+    opacity: 0.8;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.45);
   }
-  .tile-menu-btn:hover { background: rgba(0,0,0,0.5); opacity: 1; }
+  .tile-menu-btn::after { content: ""; position: absolute; inset: -6px; }
+  .tile-menu-btn:hover { background: transparent; opacity: 1; }
 
   .popover {
     position: fixed;
@@ -352,7 +363,7 @@
     text-overflow: ellipsis;
   }
   body.show-stats .stat-badge { display: block; }
-  body.show-stats .tile { padding-bottom: 38px; }
+  body.show-stats .tile { padding-bottom: 40px; }
 
   .empty-state, .error-state {
     color: var(--muted);
@@ -698,6 +709,7 @@
   const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // matches the bot's upload limit
   const MAX_TAGS_PER_SOUND = 10;
   const MAX_TAG_LENGTH = 30;
+  const MAX_NAME_LENGTH = 60;
   const PALETTE = ["#7c5cff", "#22c55e", "#ef4444", "#eab308", "#06b6d4", "#f97316", "#ec4899", "#8b5cf6", "#10b981"];
   const AUDIO_EXTS = new Set(["mp3", "wav", "ogg", "m4a", "flac"]);
 
@@ -1053,7 +1065,10 @@
     const btn = document.createElement("button");
     btn.className = "tile";
     btn.style.background = PALETTE[paletteIndex % PALETTE.length];
-    btn.textContent = sound.name;
+    const label = document.createElement("span");
+    label.className = "tile-label";
+    label.textContent = sound.name;
+    btn.appendChild(label);
     btn.title = "Play " + sound.name;
     const stat = document.createElement("span");
     stat.className = "stat-badge";
@@ -1125,7 +1140,7 @@
     return document.documentElement.scrollHeight <= window.innerHeight + 1;
   }
 
-  function fitTilesToViewport() {
+  function fitTileSizes() {
     if (SOUNDS.length === 0) return;
 
     // Try the largest size first — if everything already fits, we're done
@@ -1153,6 +1168,56 @@
     // Lands on MIN_TILE_SIZE (and a normal scrollbar) if even the minimum
     // doesn't fit everything currently visible.
     setTileSize(best);
+  }
+
+  // ---- Fitting each name inside its tile ---------------------------------------
+  // Words are never split mid-word; instead each name's font size is shrunk
+  // until its longest word fits the tile's width and the whole title fits its
+  // height. Short names stay big, long ones get smaller (down to a floor).
+
+  const MIN_LABEL_FONT = 8;
+
+  function fitTileLabels() {
+    const tiles = grid.querySelectorAll(".tile-wrap:not(.filtered-out) .tile");
+    if (tiles.length === 0) return;
+    const maxFont = Math.max(11, Math.min(22, Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tile-size")) * 0.16)));
+    tiles.forEach(btn => {
+      const label = btn.querySelector(".tile-label");
+      if (!label) return;
+      const cs = getComputedStyle(btn);
+      const availW = btn.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const availH = btn.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      if (availW <= 0 || availH <= 0) return;
+      label.style.overflowWrap = "";
+      label.style.maxHeight = "";
+      label.style.overflow = "";
+      const fits = (px) => {
+        label.style.fontSize = px + "px";
+        return label.scrollWidth <= availW + 0.5 && label.offsetHeight <= availH + 0.5;
+      };
+      if (fits(maxFont)) return;
+      let lo = MIN_LABEL_FONT;
+      let hi = maxFont;
+      let best = MIN_LABEL_FONT;
+      while (lo <= hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (fits(mid)) { best = mid; lo = mid + 1; } else { hi = mid - 1; }
+      }
+      label.style.fontSize = best + "px";
+      // Absurdly long names (a 40-letter single word, say): as a last resort at
+      // the smallest size, allow a break inside the word and clip anything
+      // still too tall — the full name is always in the tile's hover tooltip.
+      if (best === MIN_LABEL_FONT && !fits(MIN_LABEL_FONT)) {
+        label.style.overflowWrap = "anywhere";
+        label.style.maxHeight = availH + "px";
+        label.style.overflow = "hidden";
+      }
+    });
+  }
+
+  function fitTilesToViewport() {
+    fitTileSizes();
+    fitTileLabels();
   }
 
   let fitTilesResizeTimer = null;
@@ -1184,16 +1249,6 @@
     );
   }
 
-  // Same name-to-filename rule the bot uses, so a rename can be previewed here.
-  function slugify(name) {
-    return name
-      .normalize("NFKD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "");
-  }
-
   function defaultCompare(a, b) {
     return a.name.localeCompare(b.name) || a.relPath.localeCompare(b.relPath);
   }
@@ -1204,10 +1259,11 @@
     // but the page shows one flat board and uses tags for grouping.
     const apiUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/git/trees/${GITHUB_BRANCH}?recursive=1`;
     try {
-      const [res, volumes, tagsFile] = await Promise.all([
+      const [res, volumes, tagsFile, namesFile] = await Promise.all([
         fetch(apiUrl, { headers: { Accept: "application/vnd.github+json" } }),
         fetchRepoJson("volumes.json"),
         fetchRepoJson("tags.json"),
+        fetchRepoJson("names.json"),
       ]);
       if (res.status === 404) {
         SOUNDS = [];
@@ -1229,7 +1285,9 @@
           const relPath = e.path.slice(prefix.length);
           const filename = relPath.slice(relPath.lastIndexOf("/") + 1);
           return {
-            name: humanize(filename),
+            // A name typed in by hand (names.json) is shown exactly as typed;
+            // otherwise it's worked out from the file name.
+            name: typeof namesFile[relPath] === "string" && namesFile[relPath] ? namesFile[relPath] : humanize(filename),
             url: soundUrl(relPath, e.sha.slice(0, 8)),
             gain: volumes[relPath] || 1,
             tags: Array.isArray(tagsFile[relPath]) ? tagsFile[relPath].slice() : [],
@@ -1769,26 +1827,23 @@
   function continueRename() {
     const sound = renameTarget;
     if (!sound) return;
-    const typed = renameInput.value.trim();
-    const slug = slugify(typed);
-    if (!slug) { setStatus(renameStatus, "err", "Use at least one letter or number."); return; }
-    const newName = humanize(slug + ".mp3");
+    // Keep exactly what was typed — capitals, symbols and all — only tidying
+    // stray spaces (same rule the bot applies).
+    const newName = renameInput.value.replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, MAX_NAME_LENGTH).trim();
+    if (!newName) { setStatus(renameStatus, "err", "Type a new name first."); return; }
     if (newName === sound.name) { setStatus(renameStatus, "err", "That's already its name."); return; }
-    if (SOUNDS.some(s => s !== sound && s.name === newName)) {
+    if (SOUNDS.some(s => s !== sound && s.name.toLowerCase() === newName.toLowerCase())) {
       setStatus(renameStatus, "err", "Another sound is already called “" + newName + "”.");
       return;
     }
     closeRename();
     openConfirm({
       title: "Rename This Sound?",
-      message: "Rename “" + sound.name + "” to “" + newName + "”? The file is renamed in the shared repo, so it changes for everyone. Its tags and play stats move with it.",
+      message: "Rename “" + sound.name + "” to “" + newName + "”? It changes for everyone using the soundboard. Its tags and play stats stay with it.",
       confirmLabel: "Yes, Rename",
       onConfirm: async () => {
-        const result = await botPost("/rename", { relPath: sound.relPath, newName: typed });
-        moveSoundStats(sound.relPath, result.relPath);
-        sound.relPath = result.relPath;
+        const result = await botPost("/rename", { relPath: sound.relPath, newName });
         sound.name = result.displayName;
-        sound.url = soundUrl(result.relPath, String(Date.now()));
         SOUNDS.sort(defaultCompare);
         renderGrid();
       },
