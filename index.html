@@ -287,7 +287,8 @@
   .tile-menu button.danger { color: #ff8a8a; }
 
   .filter-btn.active { background: var(--accent); color: #fff; font-weight: 700; }
-  .filter-panel { width: 260px; padding: 10px; }
+  .filter-panel { width: 300px; padding: 10px; }
+  .filter-head span:first-child, .filter-actions .link-btn { white-space: nowrap; }
   .filter-head {
     display: flex;
     align-items: center;
@@ -296,6 +297,7 @@
     padding: 2px 4px 8px;
     font-weight: 700;
   }
+  .filter-actions { display: flex; gap: 2px; }
   .link-btn { background: transparent; color: var(--muted); padding: 4px 8px; font-size: 0.85rem; }
   .link-btn:hover { color: var(--text); background: var(--panel-2); }
   .filter-list { max-height: min(50vh, 340px); overflow-y: auto; }
@@ -628,7 +630,10 @@
 <div id="filterPanel" class="popover filter-panel hidden">
   <div class="filter-head">
     <span>Filter By Tag</span>
-    <button type="button" id="filterClearBtn" class="link-btn">Clear</button>
+    <span class="filter-actions">
+      <button type="button" id="filterAllBtn" class="link-btn">Select All</button>
+      <button type="button" id="filterClearBtn" class="link-btn">Clear</button>
+    </span>
   </div>
   <div id="filterList" class="filter-list"></div>
 </div>
@@ -713,7 +718,7 @@
   const DISCORD_SERVERS = ["YMAC Therapy Session"];
 
   // Bumped by hand whenever a large update goes out; shown in the ☰ menu.
-  const APP_VERSION = "Dec 6, 2026 · 3:24 PM ET";
+  const APP_VERSION = "Dec 6, 2026 · 3:35 PM ET";
   const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // matches the bot's upload limit
   const MAX_TAGS_PER_SOUND = 10;
   const MAX_TAG_LENGTH = 30;
@@ -1363,6 +1368,8 @@
   const filterPanel = document.getElementById("filterPanel");
   const filterList = document.getElementById("filterList");
   const filterClearBtn = document.getElementById("filterClearBtn");
+  const filterAllBtn = document.getElementById("filterAllBtn");
+  let filterRowKeys = [];
 
   function updateFilterButton() {
     const n = activeFilters.size;
@@ -1379,6 +1386,7 @@
     [...activeFilters].forEach(k => { if (!known.has(k)) activeFilters.delete(k); });
 
     filterList.innerHTML = "";
+    filterRowKeys = [];
     if (tags.length === 0) {
       const empty = document.createElement("div");
       empty.className = "filter-empty";
@@ -1387,6 +1395,7 @@
     } else {
       const rows = tags.map(t => ({ key: t.name.toLowerCase(), name: t.name, count: t.count }));
       if (untagged > 0) rows.push({ key: UNTAGGED_KEY, name: "Untagged", count: untagged });
+      filterRowKeys = rows.map(r => r.key);
       rows.forEach(r => {
         const label = document.createElement("label");
         label.className = "filter-item";
@@ -1422,6 +1431,12 @@
     updateFilterButton();
     fitTilesToViewport();
   }
+
+  filterAllBtn.addEventListener("click", () => {
+    filterRowKeys.forEach(k => activeFilters.add(k));
+    filterList.querySelectorAll("input[type=checkbox]").forEach(cb => { cb.checked = true; });
+    applyFilter();
+  });
 
   filterClearBtn.addEventListener("click", () => {
     activeFilters.clear();
