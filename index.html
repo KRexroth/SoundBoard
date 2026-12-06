@@ -334,6 +334,14 @@
     color: var(--text);
     font: inherit;
   }
+  .chip-label { margin: 0 0 6px; font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .tag-suggest { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--panel-2); font-size: 0.82rem; }
+  .tag-suggest.hidden { display: none; }
+  .tag-suggest .suggest-title { color: var(--muted); margin: 0 0 6px; }
+  .tag-suggest .suggest-title strong { color: var(--text); }
+  .tag-suggest .chip-row { margin: 0; max-height: none; }
+  .tag-suggest .chip { background: var(--panel); border: 1px solid var(--accent); }
+  .tag-suggest .chip.create { border-style: dashed; border-color: var(--muted); color: var(--muted); }
   .field-hint { margin: 6px 0 0; font-size: 0.78rem; color: var(--muted); }
   .modal-text { margin: 0 0 14px; line-height: 1.5; color: var(--text); word-break: break-word; }
   .primary-btn { background: var(--accent); color: #fff; font-weight: 700; }
@@ -705,7 +713,7 @@
   const DISCORD_SERVERS = ["YMAC Therapy Session"];
 
   // Bumped by hand whenever a large update goes out; shown in the ☰ menu.
-  const APP_VERSION = "Dec 6, 2026 · 3:22 PM ET";
+  const APP_VERSION = "Dec 6, 2026 · 3:24 PM ET";
   const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // matches the bot's upload limit
   const MAX_TAGS_PER_SOUND = 10;
   const MAX_TAG_LENGTH = 30;
@@ -1625,7 +1633,11 @@
     }
     // Name is optional — the bot falls back to the file's own name when it's left blank.
 
-    const uploadTags = uploadTagPicker ? (uploadTagPicker.commitPending(), uploadTagPicker.getTags()) : [];
+    if (uploadTagPicker && !uploadTagPicker.commitPending()) {
+      setAddSoundStatus("err", "Choose a similar tag above, or tap “No, create…”, before adding.");
+      return;
+    }
+    const uploadTags = uploadTagPicker ? uploadTagPicker.getTags() : [];
     addSoundSubmitBtn.disabled = true;
     setAddSoundStatus("ok", "Uploading…");
 
@@ -1663,27 +1675,70 @@
   // ---- Tag picker (used by Add A Sound and Edit Tags) -------------------------
 
   /** Shows every tag in use as a toggle chip, plus a box to make a new one. */
+  // Squashes a tag down to its letters and digits, lower-case, with a trailing
+  // plural "s" dropped, so "Sound Effects", "sound-effect" and "soundeffects"
+  // all compare as the same thing.
+  function tagSquash(name) {
+    const base = String(name).toLowerCase().replace(/[^a-z0-9]+/g, "");
+    return base.length > 3 ? base.replace(/(es|s)$/, "") : base;
+  }
+
+  function editDistance(a, b) {
+    if (a === b) return 0;
+    const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      let diag = prev[0];
+      prev[0] = i;
+      for (let j = 1; j <= b.length; j++) {
+        const tmp = prev[j];
+        prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+        diag = tmp;
+      }
+    }
+    return prev[b.length];
+  }
+
+  /** Existing tags that look like `typed` — the same word spelled a little
+   * differently (case, spacing, plural, a typo), or one containing the other. */
+  function similarTags(typed, candidates) {
+    const q = tagSquash(typed);
+    if (!q) return [];
+    return candidates.filter(([key, name]) => {
+      const c = tagSquash(name);
+      if (!c || key === typed.toLowerCase()) return false;
+      if (c === q) return true;
+      if (q.length >= 3 && (c.includes(q) || q.includes(c)) && Math.min(c.length, q.length) >= 3) return true;
+      const limit = Math.max(c.length, q.length) >= 7 ? 2 : 1;
+      return Math.min(c.length, q.length) >= 3 && editDistance(c, q) <= limit;
+    });
+  }
+
   function createTagPicker(container, initialTags) {
     const selected = new Map(); // lower-cased name -> display name
     const created = new Map();  // tags typed in this picker that no sound has yet
     initialTags.forEach(t => selected.set(t.toLowerCase(), t));
 
+    const label = document.createElement("p");
+    label.className = "chip-label";
+    label.textContent = "Existing Tags";
     const chips = document.createElement("div");
     chips.className = "chip-row";
     const addRow = document.createElement("div");
     addRow.className = "tag-add-row";
     const input = document.createElement("input");
     input.type = "text";
-    input.placeholder = "New tag…";
+    input.placeholder = "Need a different tag? Type it here…";
     input.maxLength = MAX_TAG_LENGTH;
     const addBtn = document.createElement("button");
     addBtn.type = "button";
     addBtn.textContent = "Add";
     addRow.append(input, addBtn);
+    const suggest = document.createElement("div");
+    suggest.className = "tag-suggest hidden";
     const hint = document.createElement("p");
     hint.className = "field-hint";
-    hint.textContent = "Tap a tag to turn it on or off. Up to " + MAX_TAGS_PER_SOUND + " tags per sound.";
-    container.replaceChildren(chips, addRow, hint);
+    hint.textContent = "Tap a tag to turn it on or off. Pick an existing one when you can — new tags are only for things that don't fit. Up to " + MAX_TAGS_PER_SOUND + " tags per sound.";
+    container.replaceChildren(label, chips, addRow, suggest, hint);
 
     function options() {
       const byKey = new Map();
@@ -1693,44 +1748,104 @@
       return [...byKey.entries()].sort((a, b) => a[1].localeCompare(b[1]));
     }
 
+    function toggle(key, name) {
+      if (selected.has(key)) selected.delete(key);
+      else if (selected.size < MAX_TAGS_PER_SOUND) selected.set(key, name);
+      render();
+    }
+
     function render() {
       chips.innerHTML = "";
       const opts = options();
+      label.classList.toggle("hidden", opts.length === 0);
       if (opts.length === 0) {
         const empty = document.createElement("span");
         empty.className = "chip-empty";
-        empty.textContent = "No tags yet — type one below.";
+        empty.textContent = "No tags exist yet — type the first one below.";
         chips.appendChild(empty);
         return;
       }
+      const typed = normalizeTagInput(input.value).toLowerCase();
       opts.forEach(([key, name]) => {
         const chip = document.createElement("button");
         chip.type = "button";
         chip.className = "chip" + (selected.has(key) ? " on" : "");
         chip.textContent = name;
         chip.setAttribute("aria-pressed", selected.has(key) ? "true" : "false");
-        chip.addEventListener("click", () => {
-          if (selected.has(key)) selected.delete(key);
-          else if (selected.size < MAX_TAGS_PER_SOUND) selected.set(key, name);
-          render();
-        });
+        chip.addEventListener("click", () => toggle(key, name));
         chips.appendChild(chip);
       });
     }
 
-    function addFromInput() {
-      const name = normalizeTagInput(input.value);
-      if (!name) { input.value = ""; return; }
+    // Shown under the box: while typing, any existing tag that looks like it
+    // (so a typo or a plural gets caught before it becomes a second tag).
+    // `forAdd` is true after pressing Add with no exact match: the person must
+    // choose an existing tag or confirm that theirs is really new.
+    function showSuggestions(forAdd) {
+      const typed = normalizeTagInput(input.value);
+      suggest.innerHTML = "";
+      if (!typed) { suggest.classList.add("hidden"); return []; }
+      const opts = options();
+      const exact = opts.find(([k]) => k === typed.toLowerCase());
+      const matches = exact ? [] : similarTags(typed, opts);
+      if (!matches.length && !forAdd) { suggest.classList.add("hidden"); return matches; }
+      if (!matches.length) { suggest.classList.add("hidden"); return matches; }
+      const title = document.createElement("p");
+      title.className = "suggest-title";
+      title.innerHTML = forAdd ? "Did you mean one of these? Tap it to use it instead." : "Similar tags that already exist:";
+      const row = document.createElement("div");
+      row.className = "chip-row";
+      matches.forEach(([key, name]) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "chip";
+        chip.textContent = name + (selected.has(key) ? " ✓" : "");
+        chip.addEventListener("click", () => {
+          if (!selected.has(key) && selected.size < MAX_TAGS_PER_SOUND) selected.set(key, name);
+          input.value = "";
+          suggest.classList.add("hidden");
+          render();
+          input.focus();
+        });
+        row.appendChild(chip);
+      });
+      if (forAdd) {
+        const make = document.createElement("button");
+        make.type = "button";
+        make.className = "chip create";
+        make.textContent = "No, create “" + typed + "”";
+        make.addEventListener("click", () => addNew(typed));
+        row.appendChild(make);
+      }
+      suggest.append(title, row);
+      suggest.classList.remove("hidden");
+      return matches;
+    }
+
+    function addNew(name) {
       const key = name.toLowerCase();
       const existing = options().find(([k]) => k === key);
       const finalName = existing ? existing[1] : name;
       if (!existing) created.set(key, finalName);
       if (selected.size < MAX_TAGS_PER_SOUND || selected.has(key)) selected.set(key, finalName);
       input.value = "";
+      suggest.classList.add("hidden");
       render();
     }
 
+    // Returns true when the typed text was handled (added, or empty); false
+    // when it is waiting on the person to pick a similar existing tag.
+    function addFromInput() {
+      const name = normalizeTagInput(input.value);
+      if (!name) { input.value = ""; return true; }
+      const exact = options().find(([k]) => k === name.toLowerCase());
+      if (!exact && showSuggestions(true).length) return false;
+      addNew(name);
+      return true;
+    }
+
     addBtn.addEventListener("click", addFromInput);
+    input.addEventListener("input", () => showSuggestions(false));
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") { e.preventDefault(); addFromInput(); }
     });
@@ -1954,7 +2069,10 @@
   async function saveTags() {
     const sound = tagsTarget;
     if (!sound || !tagsPicker) return;
-    tagsPicker.commitPending();
+    if (!tagsPicker.commitPending()) {
+      setStatus(tagsStatus, "err", "Choose a similar tag above, or tap “No, create…”, before saving.");
+      return;
+    }
     tagsSaveBtn.disabled = true;
     setStatus(tagsStatus, "ok", "Saving…");
     try {
