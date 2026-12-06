@@ -197,7 +197,8 @@
   }
   .tile {
     position: relative;
-    aspect-ratio: 1 / 1;
+    width: 100%;
+    height: 100%;
     border-radius: var(--tile-radius);
     border: none;
     cursor: pointer;
@@ -205,7 +206,7 @@
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: 10px;
+    padding: 10px 16px;
     font-weight: 600;
     font-size: 0.95rem;
     line-height: 1.25;
@@ -225,50 +226,111 @@
     to { filter: brightness(1.18); }
   }
 
-  .folder-section {
-    margin: 0 0 14px;
+  /* Each tile is a wrapper holding the play button plus a small three-dot
+     menu button, so the menu is never nested inside the play button. */
+  .tile-wrap {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    min-width: 0;
   }
-  .folder-header {
+  .tile-wrap.filtered-out { display: none !important; }
+  .tile-menu-btn {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 8px;
+    background: rgba(0,0,0,0.3);
+    color: #fff;
+    font-size: 1.15rem;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.85;
+  }
+  .tile-menu-btn:hover { background: rgba(0,0,0,0.5); opacity: 1; }
+
+  .popover {
+    position: fixed;
+    z-index: 60;
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 6px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+    min-width: 170px;
+    max-width: calc(100vw - 16px);
+  }
+  .popover.hidden { display: none !important; }
+  .tile-menu button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    padding: 10px 12px;
+    border-radius: 8px;
+  }
+  .tile-menu button:hover { background: var(--panel-2); }
+  .tile-menu button.danger { color: #ff8a8a; }
+
+  .filter-btn.active { background: var(--accent); color: #fff; font-weight: 700; }
+  .filter-panel { width: 260px; padding: 10px; }
+  .filter-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 2px 4px 8px;
+    font-weight: 700;
+  }
+  .link-btn { background: transparent; color: var(--muted); padding: 4px 8px; font-size: 0.85rem; }
+  .link-btn:hover { color: var(--text); background: var(--panel-2); }
+  .filter-list { max-height: min(50vh, 340px); overflow-y: auto; }
+  .filter-item {
     display: flex;
     align-items: center;
     gap: 10px;
-    width: 100%;
-    background: var(--panel);
-    border-radius: 12px;
-    padding: 12px 16px;
+    padding: 8px 6px;
+    border-radius: 8px;
     cursor: pointer;
-    font-weight: 700;
-    font-size: 1rem;
-    color: var(--text, #fff);
-    text-align: left;
+    user-select: none;
   }
-  .folder-header:hover { background: #262a3a; }
-  .folder-caret {
-    display: inline-block;
-    transition: transform 0.15s ease;
-    font-size: 0.75rem;
-    color: var(--muted);
-  }
-  .folder-section.open .folder-caret {
-    transform: rotate(90deg);
-  }
-  .folder-name {
-    flex: 1;
-  }
-  .folder-count {
-    color: var(--muted);
-    font-weight: 500;
+  .filter-item:hover { background: var(--panel-2); }
+  .filter-item input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+  .filter-item .filter-name { flex: 1; word-break: break-word; }
+  .filter-item .filter-count { color: var(--muted); font-size: 0.8rem; }
+  .filter-empty { color: var(--muted); font-size: 0.85rem; line-height: 1.5; padding: 6px; }
+
+  .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; max-height: 180px; overflow-y: auto; }
+  .chip {
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--panel-2);
     font-size: 0.85rem;
   }
-  .folder-grid {
-    display: none;
-    grid-template-columns: repeat(auto-fill, minmax(var(--tile-size), 1fr));
-    gap: 14px;
-    margin: 14px 0 0;
+  .chip.on { background: var(--accent); color: #fff; font-weight: 700; }
+  .chip-empty { color: var(--muted); font-size: 0.85rem; }
+  .tag-add-row { display: flex; gap: 8px; }
+  .tag-add-row input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    background: var(--panel-2);
+    border: none;
+    border-radius: 8px;
+    padding: 8px 10px;
+    color: var(--text);
+    font: inherit;
   }
-  .folder-section.open .folder-grid {
-    display: grid;
-  }
+  .field-hint { margin: 6px 0 0; font-size: 0.78rem; color: var(--muted); }
+  .modal-text { margin: 0 0 14px; line-height: 1.5; color: var(--text); word-break: break-word; }
+  .primary-btn { background: var(--accent); color: #fff; font-weight: 700; }
+  .primary-btn:hover { background: #6a4ce0; }
+  .danger-btn { background: var(--danger); color: #fff; font-weight: 700; }
+  .danger-btn:hover { background: #d63c3c; }
+  .modal-actions button:disabled { opacity: 0.55; cursor: default; }
+
   /* Advanced stats: a small two-line readout along the bottom of each tile,
      only visible while "Show Advanced Stats" is checked in the menu. */
   .stat-badge {
@@ -476,6 +538,10 @@
           <span class="status-label">Auto-leaves in</span>
           <span id="statusTimeLeft" class="status-value status-value--unknown">—</span>
         </div>
+        <div class="status-row">
+          <span class="status-label">Version</span>
+          <span id="versionValue" class="status-value status-value--unknown">—</span>
+        </div>
       </div>
     </div>
   </div>
@@ -484,6 +550,9 @@
   <div class="add-sound-row">
     <button type="button" id="stopBtn" class="stop-btn">⏹ Stop</button>
     <button type="button" id="addSoundBtn" class="add-sound-btn">+ Add A Sound</button>
+    <div class="filter-wrap">
+      <button type="button" id="filterBtn" class="filter-btn" aria-haspopup="true" aria-expanded="false">Filter</button>
+    </div>
     <div class="sort-control">
       <label for="sortSelect">Sort By</label>
       <select id="sortSelect">
@@ -502,7 +571,7 @@
   </div>
 
   <div id="grid" class="grid"></div>
-  <div id="folderSections"></div>
+  <div id="noMatchState" class="empty-state hidden">No sounds match the selected filters.</div>
   <div id="emptyState" class="empty-state hidden">No sounds in the <code>Sounds</code> folder yet.</div>
   <div id="errorState" class="error-state hidden"></div>
 </div>
@@ -519,14 +588,84 @@
       <input type="text" id="soundNameInput" placeholder="e.g. Oh No" maxlength="60" />
     </div>
     <div class="field">
-      <label for="soundFolderInput">Folder (defaults to Misc Clips — pick another or type a new one)</label>
-      <input type="text" id="soundFolderInput" list="folderDatalist" placeholder="e.g. Call of Duty" maxlength="60" />
-      <datalist id="folderDatalist"></datalist>
+      <label>Tags (Optional)</label>
+      <div id="uploadTagPicker"></div>
     </div>
     <div id="addSoundStatus" class="modal-status hidden"></div>
     <div class="modal-actions">
       <button type="button" id="addSoundCancelBtn" class="secondary-btn">Cancel</button>
       <button type="button" id="addSoundSubmitBtn">Upload</button>
+    </div>
+  </div>
+</div>
+
+<div id="tileMenu" class="popover tile-menu hidden" role="menu">
+  <button type="button" role="menuitem" data-action="rename">Rename</button>
+  <button type="button" role="menuitem" data-action="audio">Change Audio</button>
+  <button type="button" role="menuitem" data-action="tags">Edit Tags</button>
+  <button type="button" role="menuitem" data-action="delete" class="danger">Delete</button>
+</div>
+
+<div id="filterPanel" class="popover filter-panel hidden">
+  <div class="filter-head">
+    <span>Filter By Tag</span>
+    <button type="button" id="filterClearBtn" class="link-btn">Clear</button>
+  </div>
+  <div id="filterList" class="filter-list"></div>
+</div>
+
+<div id="renameOverlay" class="modal-overlay hidden">
+  <div class="modal">
+    <h2 class="modal-title">Rename Sound</h2>
+    <div class="field">
+      <label for="renameInput">New Name</label>
+      <input type="text" id="renameInput" maxlength="60" />
+    </div>
+    <div id="renameStatus" class="modal-status hidden"></div>
+    <div class="modal-actions">
+      <button type="button" id="renameCancelBtn" class="secondary-btn">Cancel</button>
+      <button type="button" id="renameContinueBtn" class="primary-btn">Continue</button>
+    </div>
+  </div>
+</div>
+
+<div id="audioOverlay" class="modal-overlay hidden">
+  <div class="modal">
+    <h2 class="modal-title">Change Audio</h2>
+    <p id="audioIntro" class="modal-text"></p>
+    <div class="field">
+      <label for="audioFileInput">New Audio File</label>
+      <input type="file" id="audioFileInput" accept=".mp3,.wav,.ogg,.m4a,.flac,audio/*" />
+    </div>
+    <div id="audioStatus" class="modal-status hidden"></div>
+    <div class="modal-actions">
+      <button type="button" id="audioCancelBtn" class="secondary-btn">Cancel</button>
+      <button type="button" id="audioContinueBtn" class="primary-btn">Continue</button>
+    </div>
+  </div>
+</div>
+
+<div id="tagsOverlay" class="modal-overlay hidden">
+  <div class="modal">
+    <h2 class="modal-title">Edit Tags</h2>
+    <p id="tagsIntro" class="modal-text"></p>
+    <div id="tagsPicker"></div>
+    <div id="tagsStatus" class="modal-status hidden"></div>
+    <div class="modal-actions">
+      <button type="button" id="tagsCancelBtn" class="secondary-btn">Cancel</button>
+      <button type="button" id="tagsSaveBtn" class="primary-btn">Save Tags</button>
+    </div>
+  </div>
+</div>
+
+<div id="confirmOverlay" class="modal-overlay hidden">
+  <div class="modal">
+    <h2 id="confirmTitle" class="modal-title">Are You Sure?</h2>
+    <p id="confirmBody" class="modal-text"></p>
+    <div id="confirmStatus" class="modal-status hidden"></div>
+    <div class="modal-actions">
+      <button type="button" id="confirmCancelBtn" class="secondary-btn">Cancel</button>
+      <button type="button" id="confirmOkBtn" class="primary-btn">Confirm</button>
     </div>
   </div>
 </div>
@@ -554,7 +693,11 @@
   // add another name here whenever the bot gets invited somewhere new.
   const DISCORD_SERVERS = ["YMAC Therapy Session"];
 
-  const DEFAULT_UPLOAD_FOLDER = "Misc Clips"; // must match DEFAULT_UPLOAD_FOLDER in bot.js
+  // Bumped by hand whenever a large update goes out; shown in the ☰ menu.
+  const APP_VERSION = "Dec 6, 2026 · 11:04 AM ET";
+  const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // matches the bot's upload limit
+  const MAX_TAGS_PER_SOUND = 10;
+  const MAX_TAG_LENGTH = 30;
   const PALETTE = ["#7c5cff", "#22c55e", "#ef4444", "#eab308", "#06b6d4", "#f97316", "#ec4899", "#8b5cf6", "#10b981"];
   const AUDIO_EXTS = new Set(["mp3", "wav", "ogg", "m4a", "flac"]);
 
@@ -563,11 +706,10 @@
   let idleDeadline = null; // ms-since-epoch when the bot will auto-leave, or null
   let currentLocalAudio = null; // the Audio() object currently playing locally in this browser, if any
 
-  // Which folders are expanded. Always starts fully collapsed on page load —
-  // intentionally not remembered across reloads, so every visitor sees a
-  // clean, tidy board each time instead of whatever was left open before.
-  // Still toggles normally (and stays open) while this page stays loaded.
-  let folderOpenState = {};
+  // Active tag filters (lower-cased tag names, or UNTAGGED_KEY). Empty = show
+  // everything. Like the sort choice, not remembered across page loads.
+  const UNTAGGED_KEY = "\u0000untagged";
+  let activeFilters = new Set();
 
   // ---- Advanced stats + sorting state ------------------------------------
   // Play counts and "date added" live on the bot (GET /stats), keyed by each
@@ -579,7 +721,7 @@
   let sortGroups = [];         // [{ el, sounds }] — one per grid that holds tiles
 
   const grid = document.getElementById("grid");
-  const folderSections = document.getElementById("folderSections");
+  const noMatchState = document.getElementById("noMatchState");
   const emptyState = document.getElementById("emptyState");
   const errorState = document.getElementById("errorState");
   const statusRunningEl = document.getElementById("statusRunning");
@@ -640,7 +782,7 @@
       currentLocalAudio = null;
     }
     // Clear the playing pulse on every tile, regardless of who started it or
-    // whether it's a top-level tile or inside a (possibly collapsed) folder.
+    // whether or not it's currently visible under the active filters.
     document.querySelectorAll(".tile.playing").forEach(tile => tile.classList.remove("playing"));
 
     // Tell the bot to stop whatever it's playing in Discord — this reaches
@@ -850,15 +992,14 @@
     },
   };
 
-  // Reorders tiles within each grid (top level, and each folder separately).
-  // Folders themselves stay in alphabetical order. Falls back to the default
+  // Reorders the tiles in the grid. Falls back to the default (alphabetical)
   // order whenever the chosen sort needs stats that aren't available.
   function applySort() {
     const mode = (sortMode !== "default" && !statsAvailable) ? "default" : sortMode;
     const cmp = SORTERS[mode] || SORTERS["default"];
     sortGroups.forEach(group => {
       group.sounds.slice().sort(cmp).forEach(sound => {
-        if (sound._btn) group.el.appendChild(sound._btn);
+        if (sound._el) group.el.appendChild(sound._el);
       });
     });
     updateSortHint();
@@ -906,6 +1047,9 @@
   }
 
   function createTile(sound, paletteIndex) {
+    const wrap = document.createElement("div");
+    wrap.className = "tile-wrap";
+
     const btn = document.createElement("button");
     btn.className = "tile";
     btn.style.background = PALETTE[paletteIndex % PALETTE.length];
@@ -916,88 +1060,56 @@
     btn.appendChild(stat);
     sound._statEl = stat;
     btn.addEventListener("click", () => playSound(sound, btn));
-    sound._btn = btn; // so sorting can reorder tiles, even inside a collapsed folder
-    return btn;
+
+    const menuBtn = document.createElement("button");
+    menuBtn.type = "button";
+    menuBtn.className = "tile-menu-btn";
+    menuBtn.textContent = "⋮";
+    menuBtn.title = "More options for " + sound.name;
+    menuBtn.setAttribute("aria-label", "More options for " + sound.name);
+    menuBtn.setAttribute("aria-haspopup", "menu");
+    menuBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openTileMenu(sound, menuBtn);
+    });
+
+    wrap.append(btn, menuBtn);
+    sound._btn = btn;  // the play button (gets the "playing" pulse)
+    sound._el = wrap;  // the whole tile — what sorting and filtering move/hide
+    return wrap;
   }
 
   function renderGrid() {
+    closePopovers();
     grid.innerHTML = "";
-    folderSections.innerHTML = "";
     sortGroups = [];
     if (SOUNDS.length === 0) {
       emptyState.classList.remove("hidden");
+      noMatchState.classList.add("hidden");
+      renderFilterList();
       return;
     }
     emptyState.classList.add("hidden");
 
     // _idx remembers the default order, which sorting falls back to / uses
     // as its tie-break.
-    SOUNDS.forEach((sound, i) => { sound._idx = i; });
-
-    let paletteIndex = 0;
-    const topLevel = SOUNDS.filter(s => !s.folder);
-    topLevel.forEach(sound => {
-      grid.appendChild(createTile(sound, paletteIndex++));
+    SOUNDS.forEach((sound, i) => {
+      sound._idx = i;
+      grid.appendChild(createTile(sound, i));
     });
-    sortGroups.push({ el: grid, sounds: topLevel });
-
-    // Group the rest by folder, in the order they first appear (SOUNDS is
-    // already sorted top-level-first, then by folder, then by name).
-    const folderOrder = [];
-    const byFolder = new Map();
-    SOUNDS.forEach(sound => {
-      if (!sound.folder) return;
-      if (!byFolder.has(sound.folder)) {
-        byFolder.set(sound.folder, []);
-        folderOrder.push(sound.folder);
-      }
-      byFolder.get(sound.folder).push(sound);
-    });
-
-    folderOrder.forEach(folder => {
-      const clips = byFolder.get(folder);
-      const section = document.createElement("div");
-      section.className = "folder-section" + (folderOpenState[folder] ? " open" : "");
-
-      const header = document.createElement("button");
-      header.type = "button";
-      header.className = "folder-header";
-      const caret = document.createElement("span");
-      caret.className = "folder-caret";
-      caret.textContent = "▸";
-      const label = document.createElement("span");
-      label.className = "folder-name";
-      label.textContent = clips[0].folderName;
-      const count = document.createElement("span");
-      count.className = "folder-count";
-      count.textContent = clips.length;
-      header.append(caret, label, count);
-      header.addEventListener("click", () => {
-        const nowOpen = !section.classList.contains("open");
-        section.classList.toggle("open", nowOpen);
-        folderOpenState[folder] = nowOpen; // kept in memory only for this page load
-        fitTilesToViewport();
-      });
-
-      const body = document.createElement("div");
-      body.className = "grid folder-grid";
-      clips.forEach(sound => body.appendChild(createTile(sound, paletteIndex++)));
-      sortGroups.push({ el: body, sounds: clips });
-
-      section.append(header, body);
-      folderSections.appendChild(section);
-    });
+    sortGroups.push({ el: grid, sounds: SOUNDS });
 
     updateStatBadges();
     applySort();
-    fitTilesToViewport();
+    renderFilterList();
+    applyFilter(); // also re-fits the tiles to the screen
   }
 
   // ---- Auto-sizing tiles to fit the screen without scrolling -----------
   // Shrinks every tile (via the --tile-size CSS variable, which both grids'
   // column widths are based on) just enough that everything currently
-  // visible — top-level tiles, folder headers, and any open folder's own
-  // tiles — fits on screen with no vertical scrollbar. Never shrinks below
+  // visible (every tile that passes the active filters) fits on screen with
+  // no vertical scrollbar. Never shrinks below
   // MIN_TILE_SIZE; if even that doesn't fit (a lot of sounds visible at
   // once), it stays at the minimum and the page scrolls normally instead.
 
@@ -1049,33 +1161,53 @@
     fitTilesResizeTimer = setTimeout(fitTilesToViewport, 150);
   });
 
-  async function fetchVolumes() {
-    // Best-effort: per-sound gain for balancing loud/quiet clips. Missing or
-    // unreachable just means everything plays at its natural volume locally.
+  async function fetchRepoJson(fileName) {
+    // Best-effort read of a small JSON file at the repo root (volumes.json,
+    // tags.json). The throwaway query string skips GitHub's few-minute cache,
+    // so a change made a moment ago shows up right away. Missing or
+    // unreachable just means "nothing there".
     try {
-      const res = await fetch(`https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/volumes.json`);
+      const res = await fetch(`https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${fileName}?cb=${Date.now()}`);
       if (!res.ok) return {};
       return await res.json();
     } catch (err) {
-      console.warn("Couldn't load volumes.json:", err);
+      console.warn("Couldn't load " + fileName + ":", err);
       return {};
     }
   }
 
-  function populateFolderDatalist() {
-    if (!folderDatalist) return;
-    const names = [...new Set(SOUNDS.filter(s => s.folder).map(s => s.folderName))].sort();
-    folderDatalist.innerHTML = names.map(n => `<option value="${n.replace(/"/g, "&quot;")}">`).join("");
+  function soundUrl(relPath, version) {
+    return (
+      `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/` +
+      [SOUNDS_FOLDER, ...relPath.split("/")].map(encodeURIComponent).join("/") +
+      (version ? "?v=" + encodeURIComponent(version) : "")
+    );
+  }
+
+  // Same name-to-filename rule the bot uses, so a rename can be previewed here.
+  function slugify(name) {
+    return name
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+
+  function defaultCompare(a, b) {
+    return a.name.localeCompare(b.name) || a.relPath.localeCompare(b.relPath);
   }
 
   async function loadSounds() {
-    // The Git Trees API (recursive) is used instead of the Contents API so
-    // sounds inside subfolders are picked up too, not just the top level.
+    // The Git Trees API (recursive) lists every file in the repo in one call.
+    // Folders still exist in the repo (they're just where files are stored),
+    // but the page shows one flat board and uses tags for grouping.
     const apiUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/git/trees/${GITHUB_BRANCH}?recursive=1`;
     try {
-      const [res, volumes] = await Promise.all([
+      const [res, volumes, tagsFile] = await Promise.all([
         fetch(apiUrl, { headers: { Accept: "application/vnd.github+json" } }),
-        fetchVolumes(),
+        fetchRepoJson("volumes.json"),
+        fetchRepoJson("tags.json"),
       ]);
       if (res.status === 404) {
         SOUNDS = [];
@@ -1095,30 +1227,23 @@
         )
         .map(e => {
           const relPath = e.path.slice(prefix.length);
-          const slashIdx = relPath.lastIndexOf("/");
-          const folder = slashIdx === -1 ? null : relPath.slice(0, slashIdx);
-          const filename = slashIdx === -1 ? relPath : relPath.slice(slashIdx + 1);
-          const url =
-            `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/` +
-            e.path.split("/").map(encodeURIComponent).join("/");
+          const filename = relPath.slice(relPath.lastIndexOf("/") + 1);
           return {
             name: humanize(filename),
-            url,
+            url: soundUrl(relPath, e.sha.slice(0, 8)),
             gain: volumes[relPath] || 1,
-            folder,
-            folderName: folder ? humanize(folder) : null,
+            tags: Array.isArray(tagsFile[relPath]) ? tagsFile[relPath].slice() : [],
             relPath,
           };
         })
-        .sort((a, b) => (a.folder || "").localeCompare(b.folder || "") || a.name.localeCompare(b.name));
+        .sort(defaultCompare);
 
-      populateFolderDatalist();
       errorState.classList.add("hidden");
       renderGrid();
     } catch (err) {
       grid.innerHTML = "";
-      folderSections.innerHTML = "";
       emptyState.classList.add("hidden");
+      noMatchState.classList.add("hidden");
       errorState.classList.remove("hidden");
       errorState.innerHTML =
         "Couldn't load the sound list from GitHub.<br>" +
@@ -1127,6 +1252,160 @@
       console.warn("Failed to load sounds:", err);
     }
   }
+
+  // ---- Tags + filtering ----------------------------------------------------
+
+  function normalizeTagInput(raw) {
+    return String(raw || "").replace(/\s+/g, " ").trim().slice(0, MAX_TAG_LENGTH).trim();
+  }
+
+  /** Every tag in use, merged case-insensitively, with how many sounds have it. */
+  function allTags() {
+    const map = new Map();
+    SOUNDS.forEach(s => s.tags.forEach(t => {
+      const key = t.toLowerCase();
+      const cur = map.get(key);
+      if (cur) cur.count += 1;
+      else map.set(key, { name: t, count: 1 });
+    }));
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  function soundMatchesFilters(sound) {
+    if (activeFilters.size === 0) return true;
+    if (sound.tags.length === 0) return activeFilters.has(UNTAGGED_KEY);
+    return sound.tags.some(t => activeFilters.has(t.toLowerCase()));
+  }
+
+  const filterBtn = document.getElementById("filterBtn");
+  const filterPanel = document.getElementById("filterPanel");
+  const filterList = document.getElementById("filterList");
+  const filterClearBtn = document.getElementById("filterClearBtn");
+
+  function updateFilterButton() {
+    const n = activeFilters.size;
+    filterBtn.textContent = n ? "Filter (" + n + ")" : "Filter";
+    filterBtn.classList.toggle("active", n > 0);
+  }
+
+  function renderFilterList() {
+    const tags = allTags();
+    // Forget filters for tags that no longer exist anywhere.
+    const known = new Set(tags.map(t => t.name.toLowerCase()));
+    const untagged = SOUNDS.filter(s => s.tags.length === 0).length;
+    if (untagged > 0 && tags.length > 0) known.add(UNTAGGED_KEY);
+    [...activeFilters].forEach(k => { if (!known.has(k)) activeFilters.delete(k); });
+
+    filterList.innerHTML = "";
+    if (tags.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "filter-empty";
+      empty.textContent = "No tags yet. Open a sound's ⋮ menu and choose Edit Tags to add some.";
+      filterList.appendChild(empty);
+    } else {
+      const rows = tags.map(t => ({ key: t.name.toLowerCase(), name: t.name, count: t.count }));
+      if (untagged > 0) rows.push({ key: UNTAGGED_KEY, name: "Untagged", count: untagged });
+      rows.forEach(r => {
+        const label = document.createElement("label");
+        label.className = "filter-item";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = activeFilters.has(r.key);
+        cb.addEventListener("change", () => {
+          if (cb.checked) activeFilters.add(r.key);
+          else activeFilters.delete(r.key);
+          applyFilter();
+        });
+        const nameEl = document.createElement("span");
+        nameEl.className = "filter-name";
+        nameEl.textContent = r.name;
+        const countEl = document.createElement("span");
+        countEl.className = "filter-count";
+        countEl.textContent = r.count;
+        label.append(cb, nameEl, countEl);
+        filterList.appendChild(label);
+      });
+    }
+    updateFilterButton();
+  }
+
+  function applyFilter() {
+    let visible = 0;
+    SOUNDS.forEach(sound => {
+      const show = soundMatchesFilters(sound);
+      if (sound._el) sound._el.classList.toggle("filtered-out", !show);
+      if (show) visible += 1;
+    });
+    noMatchState.classList.toggle("hidden", SOUNDS.length === 0 || visible > 0);
+    updateFilterButton();
+    fitTilesToViewport();
+  }
+
+  filterClearBtn.addEventListener("click", () => {
+    activeFilters.clear();
+    filterList.querySelectorAll("input[type=checkbox]").forEach(cb => { cb.checked = false; });
+    applyFilter();
+  });
+
+  filterBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!filterPanel.classList.contains("hidden")) { closePopovers(); return; }
+    closePopovers();
+    renderFilterList();
+    filterBtn.setAttribute("aria-expanded", "true");
+    showPopover(filterPanel, filterBtn, "center");
+  });
+
+  // ---- Popovers (tile menu + filter panel) -----------------------------------
+
+  const tileMenu = document.getElementById("tileMenu");
+  let tileMenuSound = null;
+
+  function showPopover(pop, anchor, align) {
+    pop.classList.remove("hidden");
+    const a = anchor.getBoundingClientRect();
+    const w = pop.offsetWidth;
+    const h = pop.offsetHeight;
+    let left = align === "right" ? a.right - w : a.left + a.width / 2 - w / 2;
+    left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+    let top = a.bottom + 6;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, a.top - h - 6);
+    pop.style.left = left + "px";
+    pop.style.top = top + "px";
+  }
+
+  function closePopovers() {
+    tileMenu.classList.add("hidden");
+    filterPanel.classList.add("hidden");
+    filterBtn.setAttribute("aria-expanded", "false");
+    tileMenuSound = null;
+  }
+
+  function openTileMenu(sound, anchor) {
+    const wasThis = tileMenuSound === sound && !tileMenu.classList.contains("hidden");
+    closePopovers();
+    if (wasThis) return;
+    tileMenuSound = sound;
+    showPopover(tileMenu, anchor, "right");
+  }
+
+  document.addEventListener("click", (e) => {
+    if (!tileMenu.contains(e.target) && !filterPanel.contains(e.target)) closePopovers();
+  });
+  window.addEventListener("scroll", closePopovers, true);
+  window.addEventListener("resize", closePopovers);
+
+  tileMenu.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-action]");
+    if (!btn || !tileMenuSound) return;
+    const sound = tileMenuSound;
+    const action = btn.dataset.action;
+    closePopovers();
+    if (action === "rename") startRename(sound);
+    else if (action === "audio") startChangeAudio(sound);
+    else if (action === "tags") startEditTags(sound);
+    else if (action === "delete") startDelete(sound);
+  });
 
   // ---- Hamburger menu ------------------------------------------------------
 
@@ -1212,8 +1491,8 @@
   const addSoundOverlay = document.getElementById("addSoundOverlay");
   const soundFileInput = document.getElementById("soundFileInput");
   const soundNameInput = document.getElementById("soundNameInput");
-  const soundFolderInput = document.getElementById("soundFolderInput");
-  const folderDatalist = document.getElementById("folderDatalist");
+  const uploadTagPickerEl = document.getElementById("uploadTagPicker");
+  let uploadTagPicker = null;
   const addSoundStatusEl = document.getElementById("addSoundStatus");
   const addSoundCancelBtn = document.getElementById("addSoundCancelBtn");
   const addSoundSubmitBtn = document.getElementById("addSoundSubmitBtn");
@@ -1231,7 +1510,7 @@
   function openAddSoundModal() {
     soundFileInput.value = "";
     soundNameInput.value = "";
-    soundFolderInput.value = DEFAULT_UPLOAD_FOLDER;
+    uploadTagPicker = createTagPicker(uploadTagPickerEl, []);
     if (!BOT_BASE_URL) {
       setAddSoundStatus("err", "The bot isn't running right now, so uploads aren't available. Try again once it's back up.");
     } else {
@@ -1272,6 +1551,7 @@
     }
     // Name is optional — the bot falls back to the file's own name when it's left blank.
 
+    const uploadTags = uploadTagPicker ? (uploadTagPicker.commitPending(), uploadTagPicker.getTags()) : [];
     addSoundSubmitBtn.disabled = true;
     setAddSoundStatus("ok", "Uploading…");
 
@@ -1283,7 +1563,7 @@
           "Content-Type": "application/json",
           "x-play-secret": BOT_SECRET,
         },
-        body: JSON.stringify({ name, filename: file.name, data, folder: soundFolderInput.value.trim() }),
+        body: JSON.stringify({ name, filename: file.name, data, tags: uploadTags }),
       });
       const result = await res.json().catch(() => ({}));
       if (!res.ok || !result.ok) {
@@ -1305,9 +1585,352 @@
   addSoundOverlay.addEventListener("click", (e) => {
     if (e.target === addSoundOverlay) closeAddSoundModal();
   });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !addSoundOverlay.classList.contains("hidden")) closeAddSoundModal();
+
+  // ---- Tag picker (used by Add A Sound and Edit Tags) -------------------------
+
+  /** Shows every tag in use as a toggle chip, plus a box to make a new one. */
+  function createTagPicker(container, initialTags) {
+    const selected = new Map(); // lower-cased name -> display name
+    const created = new Map();  // tags typed in this picker that no sound has yet
+    initialTags.forEach(t => selected.set(t.toLowerCase(), t));
+
+    const chips = document.createElement("div");
+    chips.className = "chip-row";
+    const addRow = document.createElement("div");
+    addRow.className = "tag-add-row";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.placeholder = "New tag…";
+    input.maxLength = MAX_TAG_LENGTH;
+    const addBtn = document.createElement("button");
+    addBtn.type = "button";
+    addBtn.textContent = "Add";
+    addRow.append(input, addBtn);
+    const hint = document.createElement("p");
+    hint.className = "field-hint";
+    hint.textContent = "Tap a tag to turn it on or off. Up to " + MAX_TAGS_PER_SOUND + " tags per sound.";
+    container.replaceChildren(chips, addRow, hint);
+
+    function options() {
+      const byKey = new Map();
+      allTags().forEach(t => byKey.set(t.name.toLowerCase(), t.name));
+      created.forEach((name, key) => { if (!byKey.has(key)) byKey.set(key, name); });
+      selected.forEach((name, key) => { if (!byKey.has(key)) byKey.set(key, name); });
+      return [...byKey.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+    }
+
+    function render() {
+      chips.innerHTML = "";
+      const opts = options();
+      if (opts.length === 0) {
+        const empty = document.createElement("span");
+        empty.className = "chip-empty";
+        empty.textContent = "No tags yet — type one below.";
+        chips.appendChild(empty);
+        return;
+      }
+      opts.forEach(([key, name]) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "chip" + (selected.has(key) ? " on" : "");
+        chip.textContent = name;
+        chip.setAttribute("aria-pressed", selected.has(key) ? "true" : "false");
+        chip.addEventListener("click", () => {
+          if (selected.has(key)) selected.delete(key);
+          else if (selected.size < MAX_TAGS_PER_SOUND) selected.set(key, name);
+          render();
+        });
+        chips.appendChild(chip);
+      });
+    }
+
+    function addFromInput() {
+      const name = normalizeTagInput(input.value);
+      if (!name) { input.value = ""; return; }
+      const key = name.toLowerCase();
+      const existing = options().find(([k]) => k === key);
+      const finalName = existing ? existing[1] : name;
+      if (!existing) created.set(key, finalName);
+      if (selected.size < MAX_TAGS_PER_SOUND || selected.has(key)) selected.set(key, finalName);
+      input.value = "";
+      render();
+    }
+
+    addBtn.addEventListener("click", addFromInput);
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); addFromInput(); }
+    });
+    render();
+    return { getTags: () => [...selected.values()], commitPending: addFromInput };
+  }
+
+  // ---- Dialogs: confirm, rename, change audio, edit tags, delete ---------------
+
+  function setStatus(el, state, text) {
+    if (!text) {
+      el.className = "modal-status hidden";
+      el.textContent = "";
+      return;
+    }
+    el.className = "modal-status " + state;
+    el.textContent = text;
+  }
+
+  function botReadyOrThrow() {
+    if (!BOT_BASE_URL) {
+      throw new Error("The bot isn't running right now, so changes aren't available. Try again once it's back up.");
+    }
+  }
+
+  async function botPost(path, body) {
+    botReadyOrThrow();
+    let res;
+    try {
+      res = await fetch(BOT_BASE_URL + path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-play-secret": BOT_SECRET },
+        body: JSON.stringify(body),
+      });
+    } catch (err) {
+      throw new Error("Couldn't reach the bot. Check that it's running and try again.");
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || ("Something went wrong (" + res.status + ")."));
+    return data;
+  }
+
+  // The shared "are you sure?" dialog. Nothing changes until its button is clicked.
+  const confirmOverlay = document.getElementById("confirmOverlay");
+  const confirmTitle = document.getElementById("confirmTitle");
+  const confirmBody = document.getElementById("confirmBody");
+  const confirmStatus = document.getElementById("confirmStatus");
+  const confirmOkBtn = document.getElementById("confirmOkBtn");
+  const confirmCancelBtn = document.getElementById("confirmCancelBtn");
+  let confirmAction = null;
+  let confirmBusy = false;
+
+  function openConfirm({ title, message, confirmLabel, danger, onConfirm }) {
+    confirmTitle.textContent = title;
+    confirmBody.textContent = message;
+    confirmOkBtn.textContent = confirmLabel;
+    confirmOkBtn.className = danger ? "danger-btn" : "primary-btn";
+    confirmOkBtn.disabled = false;
+    confirmCancelBtn.disabled = false;
+    setStatus(confirmStatus);
+    confirmAction = onConfirm;
+    confirmOverlay.classList.remove("hidden");
+    confirmCancelBtn.focus(); // Cancel is the default, so a stray Enter never confirms
+  }
+
+  function closeConfirm() {
+    if (confirmBusy) return;
+    confirmOverlay.classList.add("hidden");
+    confirmAction = null;
+  }
+
+  confirmCancelBtn.addEventListener("click", closeConfirm);
+  confirmOverlay.addEventListener("click", (e) => { if (e.target === confirmOverlay) closeConfirm(); });
+  confirmOkBtn.addEventListener("click", async () => {
+    if (!confirmAction || confirmBusy) return;
+    confirmBusy = true;
+    confirmOkBtn.disabled = true;
+    confirmCancelBtn.disabled = true;
+    setStatus(confirmStatus, "ok", "Working on it…");
+    try {
+      await confirmAction();
+      confirmBusy = false;
+      confirmOverlay.classList.add("hidden");
+      confirmAction = null;
+    } catch (err) {
+      confirmBusy = false;
+      confirmOkBtn.disabled = false;
+      confirmCancelBtn.disabled = false;
+      setStatus(confirmStatus, "err", err.message || "Something went wrong.");
+    }
   });
+
+  // Rename
+  const renameOverlay = document.getElementById("renameOverlay");
+  const renameInput = document.getElementById("renameInput");
+  const renameStatus = document.getElementById("renameStatus");
+  let renameTarget = null;
+
+  function startRename(sound) {
+    renameTarget = sound;
+    renameInput.value = sound.name;
+    setStatus(renameStatus);
+    renameOverlay.classList.remove("hidden");
+    renameInput.focus();
+    renameInput.select();
+  }
+
+  function closeRename() { renameOverlay.classList.add("hidden"); renameTarget = null; }
+
+  function continueRename() {
+    const sound = renameTarget;
+    if (!sound) return;
+    const typed = renameInput.value.trim();
+    const slug = slugify(typed);
+    if (!slug) { setStatus(renameStatus, "err", "Use at least one letter or number."); return; }
+    const newName = humanize(slug + ".mp3");
+    if (newName === sound.name) { setStatus(renameStatus, "err", "That's already its name."); return; }
+    if (SOUNDS.some(s => s !== sound && s.name === newName)) {
+      setStatus(renameStatus, "err", "Another sound is already called “" + newName + "”.");
+      return;
+    }
+    closeRename();
+    openConfirm({
+      title: "Rename This Sound?",
+      message: "Rename “" + sound.name + "” to “" + newName + "”? The file is renamed in the shared repo, so it changes for everyone. Its tags and play stats move with it.",
+      confirmLabel: "Yes, Rename",
+      onConfirm: async () => {
+        const result = await botPost("/rename", { relPath: sound.relPath, newName: typed });
+        moveSoundStats(sound.relPath, result.relPath);
+        sound.relPath = result.relPath;
+        sound.name = result.displayName;
+        sound.url = soundUrl(result.relPath, String(Date.now()));
+        SOUNDS.sort(defaultCompare);
+        renderGrid();
+      },
+    });
+  }
+
+  function moveSoundStats(oldRel, newRel) {
+    if (oldRel !== newRel && statsBySound[oldRel] !== undefined) {
+      statsBySound[newRel] = statsBySound[oldRel];
+      delete statsBySound[oldRel];
+    }
+  }
+
+  document.getElementById("renameCancelBtn").addEventListener("click", closeRename);
+  document.getElementById("renameContinueBtn").addEventListener("click", continueRename);
+  renameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); continueRename(); } });
+  renameOverlay.addEventListener("click", (e) => { if (e.target === renameOverlay) closeRename(); });
+
+  // Change audio
+  const audioOverlay = document.getElementById("audioOverlay");
+  const audioIntro = document.getElementById("audioIntro");
+  const audioFileInput = document.getElementById("audioFileInput");
+  const audioStatus = document.getElementById("audioStatus");
+  let audioTarget = null;
+
+  function startChangeAudio(sound) {
+    audioTarget = sound;
+    audioIntro.textContent = "Swap the audio for “" + sound.name + "”. Its name, tags and play stats stay the same.";
+    audioFileInput.value = "";
+    setStatus(audioStatus);
+    audioOverlay.classList.remove("hidden");
+  }
+
+  function closeAudio() { audioOverlay.classList.add("hidden"); audioTarget = null; }
+
+  function continueAudio() {
+    const sound = audioTarget;
+    if (!sound) return;
+    const file = audioFileInput.files[0];
+    if (!file) { setStatus(audioStatus, "err", "Choose an audio file first."); return; }
+    const ext = (file.name.split(".").pop() || "").toLowerCase();
+    if (!AUDIO_EXTS.has(ext)) {
+      setStatus(audioStatus, "err", "That file type isn't supported. Use " + [...AUDIO_EXTS].join(", ") + ".");
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setStatus(audioStatus, "err", "That file is too big (max " + Math.floor(MAX_UPLOAD_BYTES / (1024 * 1024)) + "MB).");
+      return;
+    }
+    closeAudio();
+    openConfirm({
+      title: "Replace This Audio?",
+      message: "Replace the audio for “" + sound.name + "” with “" + file.name + "”? Everyone will hear the new audio, and the old audio is replaced in the shared repo.",
+      confirmLabel: "Yes, Replace",
+      onConfirm: async () => {
+        const data = await fileToBase64(file);
+        const result = await botPost("/replace", { relPath: sound.relPath, filename: file.name, data });
+        moveSoundStats(sound.relPath, result.relPath);
+        sound.relPath = result.relPath;
+        sound.name = result.displayName;
+        sound.url = soundUrl(result.relPath, String(Date.now())); // fresh address so the new audio plays locally too
+        SOUNDS.sort(defaultCompare);
+        renderGrid();
+      },
+    });
+  }
+
+  document.getElementById("audioCancelBtn").addEventListener("click", closeAudio);
+  document.getElementById("audioContinueBtn").addEventListener("click", continueAudio);
+  audioOverlay.addEventListener("click", (e) => { if (e.target === audioOverlay) closeAudio(); });
+
+  // Edit tags
+  const tagsOverlay = document.getElementById("tagsOverlay");
+  const tagsIntro = document.getElementById("tagsIntro");
+  const tagsPickerEl = document.getElementById("tagsPicker");
+  const tagsStatus = document.getElementById("tagsStatus");
+  const tagsSaveBtn = document.getElementById("tagsSaveBtn");
+  let tagsTarget = null;
+  let tagsPicker = null;
+
+  function startEditTags(sound) {
+    tagsTarget = sound;
+    tagsIntro.textContent = "Tags for “" + sound.name + "”. They power the Filter button.";
+    tagsPicker = createTagPicker(tagsPickerEl, sound.tags);
+    setStatus(tagsStatus);
+    tagsSaveBtn.disabled = false;
+    tagsOverlay.classList.remove("hidden");
+  }
+
+  function closeTags() { tagsOverlay.classList.add("hidden"); tagsTarget = null; }
+
+  async function saveTags() {
+    const sound = tagsTarget;
+    if (!sound || !tagsPicker) return;
+    tagsPicker.commitPending();
+    tagsSaveBtn.disabled = true;
+    setStatus(tagsStatus, "ok", "Saving…");
+    try {
+      const result = await botPost("/tags", { relPath: sound.relPath, tags: tagsPicker.getTags() });
+      sound.tags = result.tags.slice();
+      // The bot reuses an existing tag's capitalization — match it everywhere.
+      closeTags();
+      renderFilterList();
+      applyFilter();
+    } catch (err) {
+      tagsSaveBtn.disabled = false;
+      setStatus(tagsStatus, "err", err.message || "Something went wrong.");
+    }
+  }
+
+  document.getElementById("tagsCancelBtn").addEventListener("click", closeTags);
+  tagsSaveBtn.addEventListener("click", saveTags);
+  tagsOverlay.addEventListener("click", (e) => { if (e.target === tagsOverlay) closeTags(); });
+
+  // Delete — goes straight to the confirmation step
+  function startDelete(sound) {
+    openConfirm({
+      title: "Delete This Sound?",
+      message: "Delete “" + sound.name + "” for everyone? It's removed from the shared repo along with its tags and play stats, and it can't be undone from this page.",
+      confirmLabel: "Yes, Delete",
+      danger: true,
+      onConfirm: async () => {
+        await botPost("/delete", { relPath: sound.relPath });
+        SOUNDS = SOUNDS.filter(s => s !== sound);
+        delete statsBySound[sound.relPath];
+        renderGrid();
+      },
+    });
+  }
+
+  // Escape closes the top-most open dialog or popover.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!confirmOverlay.classList.contains("hidden")) closeConfirm();
+    else if (!renameOverlay.classList.contains("hidden")) closeRename();
+    else if (!audioOverlay.classList.contains("hidden")) closeAudio();
+    else if (!tagsOverlay.classList.contains("hidden")) closeTags();
+    else if (!addSoundOverlay.classList.contains("hidden")) closeAddSoundModal();
+    else closePopovers();
+  });
+
+  document.getElementById("versionValue").textContent = APP_VERSION;
 
   renderServerList();
   loadSounds();
