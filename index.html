@@ -607,7 +607,7 @@
     <button type="button" id="unusedToggle" class="unused-toggle" aria-expanded="false" aria-controls="unusedGrid">
       <span class="unused-caret" aria-hidden="true">▸</span>
       <span id="unusedTitle">Unused</span>
-      <span class="unused-sub">Not Played In 6 Weeks</span>
+      <span class="unused-sub">Not Played In 4 Weeks</span>
     </button>
     <div id="unusedGrid" class="grid hidden"></div>
   </section>
@@ -737,7 +737,7 @@
   const DISCORD_SERVERS = ["YMAC Therapy Session"];
 
   // Bumped by hand whenever a large update goes out; shown in the ☰ menu.
-  const APP_VERSION = "Dec 21, 2026 · 6:51 PM ET";
+  const APP_VERSION = "Dec 21, 2026 · 6:54 PM ET";
   const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // matches the bot's upload limit
   const MAX_TAGS_PER_SOUND = 10;
   const MAX_TAG_LENGTH = 30;
@@ -968,14 +968,14 @@
   }
 
   // ---- "Unused" sounds -----------------------------------------------------
-  // A sound nobody has played for 6 weeks (counted from the day it was added
+  // A sound nobody has played for 4 weeks (counted from the day it was added
   // if it has never been played) is treated as tagged "Unused" and tucked into
   // a collapsed folder under the board. It is worked out from the bot's play
   // stats every time they refresh, so playing a sound (from the page, or with
   // /play in Discord) takes the tag off by itself and the tile moves back up.
   // Without stats (bot unreachable) nothing is ever marked unused.
   const UNUSED_KEY = "unused";
-  const UNUSED_MS = 42 * 24 * 60 * 60 * 1000;
+  const UNUSED_MS = 28 * 24 * 60 * 60 * 1000;
 
   function isUnused(sound) {
     if (!statsAvailable) return false;
@@ -999,7 +999,7 @@
         if (sound._el.parentNode !== home) { home.appendChild(sound._el); changed = true; }
       }
       if (sound._btn) {
-        sound._btn.title = "Play " + sound.name + (flag ? " (not played in 6+ weeks)" : "");
+        sound._btn.title = "Play " + sound.name + (flag ? " (not played in 4+ weeks)" : "");
       }
     });
     sortGroups = [{ el: grid, sounds: main }, { el: unusedGrid, sounds: unused }];
@@ -1955,12 +1955,12 @@
       const name = normalizeTagInput(input.value);
       if (!name) { input.value = ""; return true; }
       if (name.toLowerCase() === UNUSED_KEY) {
-        // Applied automatically to sounds nobody has played in 6 weeks.
+        // Applied automatically to sounds nobody has played in 4 weeks.
         input.value = "";
         suggest.innerHTML = "";
         const note = document.createElement("p");
         note.className = "suggest-title";
-        note.textContent = "“Unused” is added automatically to sounds that haven't been played in 6 weeks, so it can't be added by hand.";
+        note.textContent = "“Unused” is added automatically to sounds that haven't been played in 4 weeks, so it can't be added by hand.";
         suggest.appendChild(note);
         suggest.classList.remove("hidden");
         return true;
