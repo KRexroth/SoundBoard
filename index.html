@@ -195,6 +195,17 @@
     gap: 14px;
     margin: 20px 0 30px;
   }
+  .unused-section { margin: 0 0 30px; }
+  .unused-section.hidden, #unusedGrid.hidden { display: none !important; }
+  .unused-toggle {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 12px 16px; border-radius: 10px; background: var(--panel);
+    font-weight: 700; text-align: left;
+  }
+  .unused-caret { display: inline-block; transition: transform 0.15s ease; color: var(--muted); }
+  .unused-toggle[aria-expanded="true"] .unused-caret { transform: rotate(90deg); }
+  .unused-sub { color: var(--muted); font-weight: 400; font-size: 0.85rem; }
+  #unusedGrid { margin: 14px 0 0; }
   .tile {
     position: relative;
     width: 100%;
@@ -592,6 +603,14 @@
   </div>
 
   <div id="grid" class="grid"></div>
+  <section id="unusedSection" class="unused-section hidden">
+    <button type="button" id="unusedToggle" class="unused-toggle" aria-expanded="false" aria-controls="unusedGrid">
+      <span class="unused-caret" aria-hidden="true">▸</span>
+      <span id="unusedTitle">Unused</span>
+      <span class="unused-sub">Not Played In 6 Weeks</span>
+    </button>
+    <div id="unusedGrid" class="grid hidden"></div>
+  </section>
   <div id="noMatchState" class="empty-state hidden">No sounds match the selected filters.</div>
   <div id="emptyState" class="empty-state hidden">No sounds in the <code>Sounds</code> folder yet.</div>
   <div id="errorState" class="error-state hidden"></div>
@@ -718,7 +737,7 @@
   const DISCORD_SERVERS = ["YMAC Therapy Session"];
 
   // Bumped by hand whenever a large update goes out; shown in the ☰ menu.
-  const APP_VERSION = "Dec 6, 2026 · 3:35 PM ET";
+  const APP_VERSION = "Dec 21, 2026 · 6:51 PM ET";
   const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // matches the bot's upload limit
   const MAX_TAGS_PER_SOUND = 10;
   const MAX_TAG_LENGTH = 30;
@@ -746,6 +765,10 @@
   let sortGroups = [];         // [{ el, sounds }] — one per grid that holds tiles
 
   const grid = document.getElementById("grid");
+  const unusedGrid = document.getElementById("unusedGrid");
+  const unusedSection = document.getElementById("unusedSection");
+  const unusedToggle = document.getElementById("unusedToggle");
+  const unusedTitle = document.getElementById("unusedTitle");
   const noMatchState = document.getElementById("noMatchState");
   const emptyState = document.getElementById("emptyState");
   const errorState = document.getElementById("errorState");
@@ -927,6 +950,7 @@
       statsAvailable = true;
       updateStatBadges();
       updateSortHint();
+      refreshUnused();
       // Re-sort only the first time stats arrive (so a non-default choice made
       // before they loaded takes effect). After that, tiles stay put between
       // polls so they never shuffle out from under someone's cursor.
@@ -940,7 +964,65 @@
     statsAvailable = false;
     updateStatBadges();
     updateSortHint();
+    refreshUnused();
   }
+
+  // ---- "Unused" sounds -----------------------------------------------------
+  // A sound nobody has played for 6 weeks (counted from the day it was added
+  // if it has never been played) is treated as tagged "Unused" and tucked into
+  // a collapsed folder under the board. It is worked out from the bot's play
+  // stats every time they refresh, so playing a sound (from the page, or with
+  // /play in Discord) takes the tag off by itself and the tile moves back up.
+  // Without stats (bot unreachable) nothing is ever marked unused.
+  const UNUSED_KEY = "unused";
+  const UNUSED_MS = 42 * 24 * 60 * 60 * 1000;
+
+  function isUnused(sound) {
+    if (!statsAvailable) return false;
+    const st = statsBySound[sound.relPath];
+    if (!st) return false;
+    const ref = st.last || (st.added ? Date.parse(st.added) : 0) || 0;
+    return ref > 0 && Date.now() - ref >= UNUSED_MS;
+  }
+
+  /** Moves each tile into the main board or the Unused folder. True if any moved. */
+  function placeUnused() {
+    let changed = false;
+    const main = [], unused = [];
+    SOUNDS.forEach(sound => {
+      const flag = isUnused(sound);
+      if (!!sound._unused !== flag) changed = true;
+      sound._unused = flag;
+      (flag ? unused : main).push(sound);
+      if (sound._el) {
+        const home = flag ? unusedGrid : grid;
+        if (sound._el.parentNode !== home) { home.appendChild(sound._el); changed = true; }
+      }
+      if (sound._btn) {
+        sound._btn.title = "Play " + sound.name + (flag ? " (not played in 6+ weeks)" : "");
+      }
+    });
+    sortGroups = [{ el: grid, sounds: main }, { el: unusedGrid, sounds: unused }];
+    return changed;
+  }
+
+  function refreshUnused() {
+    if (placeUnused()) {
+      applySort();
+      renderFilterList();
+      applyFilter();
+    }
+  }
+
+  function setUnusedOpen(open) {
+    unusedGrid.classList.toggle("hidden", !open);
+    unusedToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    fitTilesToViewport();
+  }
+
+  unusedToggle.addEventListener("click", () => {
+    setUnusedOpen(unusedGrid.classList.contains("hidden"));
+  });
 
   function updateSortHint() {
     const needsStats = sortMode !== "default" && !statsAvailable;
@@ -1110,7 +1192,9 @@
   function renderGrid() {
     closePopovers();
     grid.innerHTML = "";
+    unusedGrid.innerHTML = "";
     sortGroups = [];
+    unusedSection.classList.add("hidden");
     if (SOUNDS.length === 0) {
       emptyState.classList.remove("hidden");
       noMatchState.classList.add("hidden");
@@ -1125,7 +1209,7 @@
       sound._idx = i;
       grid.appendChild(createTile(sound, i));
     });
-    sortGroups.push({ el: grid, sounds: SOUNDS });
+    placeUnused();
 
     updateStatBadges();
     applySort();
@@ -1191,7 +1275,7 @@
   const MIN_LABEL_FONT = 8;
 
   function fitTileLabels() {
-    const tiles = grid.querySelectorAll(".tile-wrap:not(.filtered-out) .tile");
+    const tiles = document.querySelectorAll("#grid .tile-wrap:not(.filtered-out) .tile, #unusedGrid:not(.hidden) .tile-wrap:not(.filtered-out) .tile");
     if (tiles.length === 0) return;
     const maxFont = Math.max(11, Math.min(22, Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tile-size")) * 0.16)));
     tiles.forEach(btn => {
@@ -1229,7 +1313,12 @@
   }
 
   function fitTilesToViewport() {
+    // Size the main board as if the Unused folder were closed, so opening it
+    // never shrinks every tile — the page just scrolls instead.
+    const unusedOpen = !unusedGrid.classList.contains("hidden");
+    if (unusedOpen) unusedGrid.classList.add("hidden");
     fitTileSizes();
+    if (unusedOpen) unusedGrid.classList.remove("hidden");
     fitTileLabels();
   }
 
@@ -1360,6 +1449,7 @@
 
   function soundMatchesFilters(sound) {
     if (activeFilters.size === 0) return true;
+    if (sound._unused && activeFilters.has(UNUSED_KEY)) return true;
     if (sound.tags.length === 0) return activeFilters.has(UNTAGGED_KEY);
     return sound.tags.some(t => activeFilters.has(t.toLowerCase()));
   }
@@ -1382,18 +1472,24 @@
     // Forget filters for tags that no longer exist anywhere.
     const known = new Set(tags.map(t => t.name.toLowerCase()));
     const untagged = SOUNDS.filter(s => s.tags.length === 0).length;
-    if (untagged > 0 && tags.length > 0) known.add(UNTAGGED_KEY);
+    const unusedCount = SOUNDS.filter(s => s._unused).length;
+    // "Unused" is added automatically (see above); a hand-made tag of the same
+    // name is simply merged into it.
+    const showUnusedRow = unusedCount > 0 && !known.has(UNUSED_KEY);
+    if (showUnusedRow) known.add(UNUSED_KEY);
+    if (untagged > 0 && (tags.length > 0 || showUnusedRow)) known.add(UNTAGGED_KEY);
     [...activeFilters].forEach(k => { if (!known.has(k)) activeFilters.delete(k); });
 
     filterList.innerHTML = "";
     filterRowKeys = [];
-    if (tags.length === 0) {
+    if (tags.length === 0 && !showUnusedRow) {
       const empty = document.createElement("div");
       empty.className = "filter-empty";
       empty.textContent = "No tags yet. Open a sound's ⋮ menu and choose Edit Tags to add some.";
       filterList.appendChild(empty);
     } else {
       const rows = tags.map(t => ({ key: t.name.toLowerCase(), name: t.name, count: t.count }));
+      if (showUnusedRow) rows.push({ key: UNUSED_KEY, name: "Unused", count: unusedCount });
       if (untagged > 0) rows.push({ key: UNTAGGED_KEY, name: "Untagged", count: untagged });
       filterRowKeys = rows.map(r => r.key);
       rows.forEach(r => {
@@ -1405,6 +1501,8 @@
         cb.addEventListener("change", () => {
           if (cb.checked) activeFilters.add(r.key);
           else activeFilters.delete(r.key);
+          // Choosing "Unused" opens the folder so its sounds can be seen.
+          if (cb.checked && r.key === UNUSED_KEY) setUnusedOpen(true);
           applyFilter();
         });
         const nameEl = document.createElement("span");
@@ -1428,6 +1526,9 @@
       if (show) visible += 1;
     });
     noMatchState.classList.toggle("hidden", SOUNDS.length === 0 || visible > 0);
+    const unusedVisible = SOUNDS.filter(s => s._unused && s._el && !s._el.classList.contains("filtered-out")).length;
+    unusedTitle.textContent = "Unused (" + unusedVisible + ")";
+    unusedSection.classList.toggle("hidden", unusedVisible === 0);
     updateFilterButton();
     fitTilesToViewport();
   }
@@ -1853,6 +1954,17 @@
     function addFromInput() {
       const name = normalizeTagInput(input.value);
       if (!name) { input.value = ""; return true; }
+      if (name.toLowerCase() === UNUSED_KEY) {
+        // Applied automatically to sounds nobody has played in 6 weeks.
+        input.value = "";
+        suggest.innerHTML = "";
+        const note = document.createElement("p");
+        note.className = "suggest-title";
+        note.textContent = "“Unused” is added automatically to sounds that haven't been played in 6 weeks, so it can't be added by hand.";
+        suggest.appendChild(note);
+        suggest.classList.remove("hidden");
+        return true;
+      }
       const exact = options().find(([k]) => k === name.toLowerCase());
       if (!exact && showSuggestions(true).length) return false;
       addNew(name);
