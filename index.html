@@ -737,7 +737,7 @@
   const DISCORD_SERVERS = ["YMAC Therapy Session"];
 
   // Bumped by hand whenever a large update goes out; shown in the ☰ menu.
-  const APP_VERSION = "Dec 21, 2026 · 6:54 PM ET";
+  const APP_VERSION = "Dec 24, 2026 · 1:22 PM ET";
   const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // matches the bot's upload limit
   const MAX_TAGS_PER_SOUND = 10;
   const MAX_TAG_LENGTH = 30;
@@ -950,7 +950,14 @@
       statsAvailable = true;
       updateStatBadges();
       updateSortHint();
-      refreshUnused();
+      // The Unused folder is only re-checked when the page opens, after
+      // something is played from here, and once a day at 5 PM — not on every
+      // refresh of the numbers.
+      if (unusedForceCheck || lastUnusedCheck < latestFivePm()) {
+        unusedForceCheck = false;
+        lastUnusedCheck = Date.now();
+        refreshUnused();
+      }
       // Re-sort only the first time stats arrive (so a non-default choice made
       // before they loaded takes effect). After that, tiles stay put between
       // polls so they never shuffle out from under someone's cursor.
@@ -964,7 +971,6 @@
     statsAvailable = false;
     updateStatBadges();
     updateSortHint();
-    refreshUnused();
   }
 
   // ---- "Unused" sounds -----------------------------------------------------
@@ -974,6 +980,15 @@
   // stats every time they refresh, so playing a sound (from the page, or with
   // /play in Discord) takes the tag off by itself and the tile moves back up.
   // Without stats (bot unreachable) nothing is ever marked unused.
+  let lastUnusedCheck = 0;        // when the folder was last re-worked-out
+  let unusedForceCheck = false;   // set after a play, so that sound can come back out
+  // The most recent 5:00 PM (this computer's clock) that has already passed.
+  function latestFivePm() {
+    const d = new Date();
+    d.setHours(17, 0, 0, 0);
+    if (d.getTime() > Date.now()) d.setDate(d.getDate() - 1);
+    return d.getTime();
+  }
   const UNUSED_KEY = "unused";
   const UNUSED_MS = 28 * 24 * 60 * 60 * 1000;
 
@@ -1147,7 +1162,9 @@
         if (!res.ok) {
           console.warn("Discord bot didn't play it:", data.error || res.status);
         }
-        // The bot logs the play either way — pick up the new counts shortly.
+        // The bot logs the play either way — pick up the new counts shortly,
+        // and re-check the Unused folder so a played sound comes back out.
+        unusedForceCheck = true;
         setTimeout(loadStats, 700);
       })
       .catch(err => console.warn("Couldn't reach Discord bot:", err));
