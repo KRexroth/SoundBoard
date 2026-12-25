@@ -460,6 +460,13 @@
     user-select: none;
   }
   .menu-option:hover { background: var(--panel-2); border-radius: 0 0 8px 8px; }
+  .game-mic-panel { padding: 4px 14px 10px 14px; }
+  .game-mic-panel.hidden { display: none; }
+  .game-mic-device { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .game-mic-device .link-btn { padding: 4px 10px; background: var(--panel-2); color: var(--text); }
+  .game-mic-name { font-size: 0.8rem; color: var(--muted); word-break: break-word; }
+  .game-mic-check { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; cursor: pointer; padding: 4px 0; }
+  .game-mic-check input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
   .menu-option input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
 
   .modal-overlay {
@@ -556,6 +563,22 @@
         <input type="checkbox" id="showStatsToggle" />
         <span>Show Advanced Stats</span>
       </label>
+
+      <label class="menu-option" for="gameMicToggle">
+        <input type="checkbox" id="gameMicToggle" />
+        <span>Play Through Game Mic</span>
+      </label>
+      <div id="gameMicPanel" class="game-mic-panel hidden">
+        <div class="game-mic-device">
+          <button type="button" id="gameMicDeviceBtn" class="link-btn">Choose Output Device…</button>
+          <span id="gameMicDeviceName" class="game-mic-name">None chosen</span>
+        </div>
+        <label class="game-mic-check" for="gameMicDiscordToggle">
+          <input type="checkbox" id="gameMicDiscordToggle" checked />
+          <span>Also Play In Discord</span>
+        </label>
+        <p id="gameMicHint" class="field-hint">Choose your virtual mic's input (for example “CABLE Input”), set that cable as your microphone in the game, then hold push-to-talk and tap a sound.</p>
+      </div>
 
       <div class="menu-status">
         <div class="status-row">
@@ -737,7 +760,7 @@
   const DISCORD_SERVERS = ["YMAC Therapy Session"];
 
   // Bumped by hand whenever a large update goes out; shown in the ☰ menu.
-  const APP_VERSION = "Dec 24, 2026 · 1:22 PM ET";
+  const APP_VERSION = "Dec 25, 2026 · 5:32 PM ET";
   const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // matches the bot's upload limit
   const MAX_TAGS_PER_SOUND = 10;
   const MAX_TAG_LENGTH = 30;
@@ -787,7 +810,117 @@
     return words.join(" ") || filename;
   }
 
+  // ---- Play through a chosen output device (a "virtual microphone") ---------
+  // Sends sounds out of the device picked in the menu — normally a virtual
+  // audio cable that the game is set to use as its microphone — so game lobby
+  // voice chat can hear them while push-to-talk is held. Only this browser
+  // tab's own copy goes there; the Discord bot is unaffected.
+  const GAME_MIC_STORE = "soundboardGameMic";
+  const gameMic = { on: false, deviceId: "", label: "", discord: true };
+  const gameMicAudios = new Set();
+  const gameMicToggle = document.getElementById("gameMicToggle");
+  const gameMicPanel = document.getElementById("gameMicPanel");
+  const gameMicDeviceBtn = document.getElementById("gameMicDeviceBtn");
+  const gameMicDeviceName = document.getElementById("gameMicDeviceName");
+  const gameMicDiscordToggle = document.getElementById("gameMicDiscordToggle");
+  const gameMicHint = document.getElementById("gameMicHint");
+  const GAME_MIC_HINT = gameMicHint.textContent;
+  const gameMicSupported = typeof HTMLMediaElement !== "undefined" &&
+    "setSinkId" in HTMLMediaElement.prototype &&
+    !!(navigator.mediaDevices && navigator.mediaDevices.selectAudioOutput);
+
+  function saveGameMic() {
+    try { localStorage.setItem(GAME_MIC_STORE, JSON.stringify(gameMic)); } catch (e) { /* not remembered */ }
+  }
+
+  function renderGameMic() {
+    gameMicToggle.checked = gameMic.on;
+    gameMicPanel.classList.toggle("hidden", !gameMic.on);
+    gameMicDeviceName.textContent = gameMic.label || (gameMic.deviceId ? "Chosen device" : "None chosen");
+    gameMicDiscordToggle.checked = gameMic.discord;
+  }
+
+  function gameMicHintText(text) {
+    gameMicHint.textContent = text || GAME_MIC_HINT;
+  }
+
+  async function chooseGameMicDevice() {
+    if (!gameMicSupported) {
+      gameMicHintText("This needs Chrome or Edge on a computer — this browser can't pick an output device.");
+      return false;
+    }
+    try {
+      const dev = await navigator.mediaDevices.selectAudioOutput();
+      gameMic.deviceId = dev.deviceId;
+      gameMic.label = dev.label || "Chosen device";
+      gameMicHintText();
+      saveGameMic();
+      renderGameMic();
+      return true;
+    } catch (err) {
+      // Closing the picker without choosing is fine — just leave things as they were.
+      return false;
+    }
+  }
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(GAME_MIC_STORE) || "null");
+    if (saved && typeof saved === "object") {
+      gameMic.deviceId = String(saved.deviceId || "");
+      gameMic.label = String(saved.label || "");
+      gameMic.discord = saved.discord !== false;
+      gameMic.on = !!saved.on && !!gameMic.deviceId && gameMicSupported;
+    }
+  } catch (e) { /* nothing remembered */ }
+  renderGameMic();
+
+  gameMicToggle.addEventListener("change", async () => {
+    gameMic.on = gameMicToggle.checked;
+    if (gameMic.on && !gameMic.deviceId) {
+      const ok = await chooseGameMicDevice();
+      if (!ok) gameMic.on = false;
+    }
+    saveGameMic();
+    renderGameMic();
+  });
+  gameMicDeviceBtn.addEventListener("click", chooseGameMicDevice);
+  gameMicDiscordToggle.addEventListener("change", () => {
+    gameMic.discord = gameMicDiscordToggle.checked;
+    saveGameMic();
+  });
+
+  async function playToGameMic(sound, tileEl) {
+    const audio = new Audio(sound.url);
+    // Like the local fallback, HTML5 audio can only turn a clip down, not up.
+    audio.volume = Math.min(1, sound.gain || 1);
+    tileEl.classList.add("playing");
+    const done = () => {
+      gameMicAudios.delete(audio);
+      if (gameMicAudios.size === 0) tileEl.classList.remove("playing");
+      else setTimeout(() => tileEl.classList.remove("playing"), 300);
+    };
+    audio.addEventListener("ended", done);
+    audio.addEventListener("error", () => { done(); console.warn("Couldn't play " + sound.url); });
+    gameMicAudios.add(audio);
+    try {
+      await audio.setSinkId(gameMic.deviceId);
+      gameMicHintText();
+      await audio.play();
+    } catch (err) {
+      // Never fall back to the speakers — that would play it out loud instead.
+      done();
+      console.warn("Game mic playback failed:", err);
+      gameMicHintText("Couldn't play to that device — tap Choose Output Device and pick it again.");
+    }
+  }
+
   function playSound(sound, tileEl) {
+    if (gameMic.on && gameMic.deviceId && gameMicSupported) {
+      playToGameMic(sound, tileEl);
+      if (gameMic.discord) triggerDiscordPlay(sound);
+      return;
+    }
+
     // If the Discord bot is actually in a voice channel, it'll play this sound
     // there — playing it locally too would double it up for anyone who's both
     // in the call and has this page open. So only play it in-browser as a
@@ -829,6 +962,8 @@
       currentLocalAudio.pause();
       currentLocalAudio = null;
     }
+    gameMicAudios.forEach(a => a.pause());
+    gameMicAudios.clear();
     // Clear the playing pulse on every tile, regardless of who started it or
     // whether or not it's currently visible under the active filters.
     document.querySelectorAll(".tile.playing").forEach(tile => tile.classList.remove("playing"));
