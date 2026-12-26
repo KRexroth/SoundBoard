@@ -464,6 +464,8 @@
   .game-mic-panel.hidden { display: none; }
   .game-mic-device { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
   .game-mic-device .link-btn { padding: 4px 10px; background: var(--panel-2); color: var(--text); }
+  .game-mic-select { width: 100%; margin: 0 0 6px; padding: 6px 8px; border-radius: 8px; border: none; background: var(--panel-2); color: var(--text); font: inherit; font-size: 0.85rem; }
+  .game-mic-select.hidden { display: none; }
   .game-mic-name { font-size: 0.8rem; color: var(--muted); word-break: break-word; }
   .game-mic-check { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; cursor: pointer; padding: 4px 0; }
   .game-mic-check input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
@@ -573,6 +575,7 @@
           <button type="button" id="gameMicDeviceBtn" class="link-btn">Choose Output Device…</button>
           <span id="gameMicDeviceName" class="game-mic-name">None chosen</span>
         </div>
+        <select id="gameMicSelect" class="game-mic-select hidden" aria-label="Output device"></select>
         <label class="game-mic-check" for="gameMicDiscordToggle">
           <input type="checkbox" id="gameMicDiscordToggle" checked />
           <span>Also Play In Discord</span>
@@ -760,7 +763,7 @@
   const DISCORD_SERVERS = ["YMAC Therapy Session"];
 
   // Bumped by hand whenever a large update goes out; shown in the ☰ menu.
-  const APP_VERSION = "Dec 25, 2026 · 5:32 PM ET";
+  const APP_VERSION = "Dec 25, 2026 · 8:43 PM ET";
   const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // matches the bot's upload limit
   const MAX_TAGS_PER_SOUND = 10;
   const MAX_TAG_LENGTH = 30;
@@ -825,9 +828,10 @@
   const gameMicDiscordToggle = document.getElementById("gameMicDiscordToggle");
   const gameMicHint = document.getElementById("gameMicHint");
   const GAME_MIC_HINT = gameMicHint.textContent;
-  const gameMicSupported = typeof HTMLMediaElement !== "undefined" &&
-    "setSinkId" in HTMLMediaElement.prototype &&
-    !!(navigator.mediaDevices && navigator.mediaDevices.selectAudioOutput);
+  const gameMicSelect = document.getElementById("gameMicSelect");
+  // Needs a browser that can send an <audio> element to a chosen device
+  // (Chrome and Edge on a computer can; Firefox and Safari can't).
+  const gameMicSupported = typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype;
 
   function saveGameMic() {
     try { localStorage.setItem(GAME_MIC_STORE, JSON.stringify(gameMic)); } catch (e) { /* not remembered */ }
@@ -844,23 +848,85 @@
     gameMicHint.textContent = text || GAME_MIC_HINT;
   }
 
+  // Fallback when the browser's own device picker isn't available: a plain
+  // list of this computer's output devices. Names are only shown once the
+  // browser has been allowed to see them, which it asks for with a one-off
+  // microphone permission (nothing is recorded or kept).
+  async function listOutputDevices() {
+    let devs = await navigator.mediaDevices.enumerateDevices();
+    let outs = devs.filter(d => d.kind === "audiooutput");
+    if (outs.length && outs.every(d => !d.label)) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach(t => t.stop());
+        devs = await navigator.mediaDevices.enumerateDevices();
+        outs = devs.filter(d => d.kind === "audiooutput");
+      } catch (e) { /* names stay blank */ }
+    }
+    return outs;
+  }
+
+  async function showGameMicList() {
+    try {
+      const outs = await listOutputDevices();
+      if (outs.length === 0) {
+        gameMicHintText("No output devices were found on this computer.");
+        return;
+      }
+      gameMicSelect.innerHTML = "";
+      const first = document.createElement("option");
+      first.value = "";
+      first.textContent = "Pick a device…";
+      gameMicSelect.appendChild(first);
+      outs.forEach((d, i) => {
+        const o = document.createElement("option");
+        o.value = d.deviceId;
+        o.textContent = d.label || ("Output device " + (i + 1));
+        o.dataset.label = d.label || "";
+        if (d.deviceId === gameMic.deviceId) o.selected = true;
+        gameMicSelect.appendChild(o);
+      });
+      gameMicSelect.classList.remove("hidden");
+      gameMicHintText("Pick “Voicemeeter Input” (or your cable's input) from the list.");
+    } catch (err) {
+      gameMicHintText("This browser wouldn't list your devices. Try Chrome or Edge.");
+    }
+  }
+
+  gameMicSelect.addEventListener("change", () => {
+    const opt = gameMicSelect.selectedOptions[0];
+    if (!opt || !opt.value) return;
+    gameMic.deviceId = opt.value;
+    gameMic.label = opt.dataset.label || opt.textContent;
+    gameMicHintText();
+    saveGameMic();
+    renderGameMic();
+  });
+
   async function chooseGameMicDevice() {
     if (!gameMicSupported) {
-      gameMicHintText("This needs Chrome or Edge on a computer — this browser can't pick an output device.");
+      gameMicHintText("This browser can't send sound to a chosen device. Open the page in Chrome or Edge on your PC.");
       return false;
     }
-    try {
-      const dev = await navigator.mediaDevices.selectAudioOutput();
-      gameMic.deviceId = dev.deviceId;
-      gameMic.label = dev.label || "Chosen device";
-      gameMicHintText();
-      saveGameMic();
-      renderGameMic();
-      return true;
-    } catch (err) {
-      // Closing the picker without choosing is fine — just leave things as they were.
-      return false;
+    if (navigator.mediaDevices && navigator.mediaDevices.selectAudioOutput) {
+      try {
+        const dev = await navigator.mediaDevices.selectAudioOutput();
+        gameMic.deviceId = dev.deviceId;
+        gameMic.label = dev.label || "Chosen device";
+        gameMicSelect.classList.add("hidden");
+        gameMicHintText();
+        saveGameMic();
+        renderGameMic();
+        return true;
+      } catch (err) {
+        if (err && (err.name === "NotAllowedError" || err.name === "AbortError")) {
+          gameMicHintText("No device was chosen. Tap Choose Output Device to try again, or pick one from the list below.");
+        }
+        // Fall through to the plain list either way, so there is always a way to choose.
+      }
     }
+    await showGameMicList();
+    return false;
   }
 
   try {
@@ -869,19 +935,18 @@
       gameMic.deviceId = String(saved.deviceId || "");
       gameMic.label = String(saved.label || "");
       gameMic.discord = saved.discord !== false;
-      gameMic.on = !!saved.on && !!gameMic.deviceId && gameMicSupported;
+      gameMic.on = !!saved.on;
     }
   } catch (e) { /* nothing remembered */ }
   renderGameMic();
 
   gameMicToggle.addEventListener("change", async () => {
+    // Stays ticked even if no device is chosen yet — the panel below says
+    // what to do. Nothing is sent to a device until one has been picked.
     gameMic.on = gameMicToggle.checked;
-    if (gameMic.on && !gameMic.deviceId) {
-      const ok = await chooseGameMicDevice();
-      if (!ok) gameMic.on = false;
-    }
     saveGameMic();
     renderGameMic();
+    if (gameMic.on && !gameMic.deviceId) await chooseGameMicDevice();
   });
   gameMicDeviceBtn.addEventListener("click", chooseGameMicDevice);
   gameMicDiscordToggle.addEventListener("change", () => {
