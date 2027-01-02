@@ -311,7 +311,7 @@
   .filter-actions { display: flex; gap: 2px; }
   .link-btn { background: transparent; color: var(--muted); padding: 4px 8px; font-size: 0.85rem; }
   .link-btn:hover { color: var(--text); background: var(--panel-2); }
-  .filter-list { max-height: min(50vh, 340px); overflow-y: auto; }
+  .filter-list { max-height: min(50vh, 340px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   .filter-item {
     display: flex;
     align-items: center;
@@ -763,7 +763,7 @@
   const DISCORD_SERVERS = ["YMAC Therapy Session"];
 
   // Bumped by hand whenever a large update goes out; shown in the ☰ menu.
-  const APP_VERSION = "Dec 25, 2026 · 8:43 PM ET";
+  const APP_VERSION = "Jan 1, 2027 · 9:20 PM ET";
   const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // matches the bot's upload limit
   const MAX_TAGS_PER_SOUND = 10;
   const MAX_TAG_LENGTH = 30;
@@ -1807,8 +1807,23 @@
   document.addEventListener("click", (e) => {
     if (!tileMenu.contains(e.target) && !filterPanel.contains(e.target)) closePopovers();
   });
-  window.addEventListener("scroll", closePopovers, true);
-  window.addEventListener("resize", closePopovers);
+  // Scrolling INSIDE a popover (e.g. a long filter list) must never close it.
+  // A page scroll only closes the tile menu, which is pinned to a tile; the
+  // filter panel stays put, and a layout refit after ticking a filter can't
+  // dismiss it either.
+  window.addEventListener("scroll", (e) => {
+    const t = e.target;
+    if (t && t.nodeType === 1 && (tileMenu.contains(t) || filterPanel.contains(t))) return;
+    if (!tileMenu.classList.contains("hidden")) closePopovers();
+  }, true);
+  // Phones fire "resize" when the browser toolbar slides away while scrolling,
+  // so only close when the width really changed (rotation / window resize).
+  let popoverLastWidth = window.innerWidth;
+  window.addEventListener("resize", () => {
+    if (window.innerWidth === popoverLastWidth) return;
+    popoverLastWidth = window.innerWidth;
+    closePopovers();
+  });
 
   tileMenu.addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-action]");
